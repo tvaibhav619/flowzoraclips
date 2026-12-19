@@ -28,17 +28,18 @@ import { refundCreditOnFailure } from '@/lib/billing/credits';
 import { recordApiSpend } from '@/lib/billing/kill-switch';
 import { inMemoryClips } from '@/lib/pipeline/video-exporter';
 import { CandidateScore, SourceLanguage, ScriptPreference } from '@/lib/pipeline/types';
+import { getRealEnv } from '@/lib/config/env';
 
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
-const SCORE_BATCH_SIZE = 12;
+const SCORE_BATCH_SIZE = 6;
 /** Above this many candidates (multi-hour videos), heuristic-prefilter before Gemini. */
 const GEMINI_CANDIDATE_CAP = 150;
 
 /**
  * Background pipeline for long videos (up to ~3 hours). Each heavy unit is
  * its own step so every serverless invocation stays small: one audio chunk
- * transcribed per step, one 12-candidate batch scored per step. Large
+ * transcribed per step, one 6-candidate batch scored per step. Large
  * intermediates (audio chunks, transcript) ride in R2 — never in step
  * payloads.
  */
@@ -165,12 +166,12 @@ async function runProcessVideo(
         const segments = result.segments
           .map((s) => ({
             ...s,
-            start: Number((s.start + nominalStart).toFixed(2)),
-            end: Number((s.end + nominalStart).toFixed(2)),
+            start: Number((s.start + extractStart).toFixed(2)),
+            end: Number((s.end + extractStart).toFixed(2)),
             words: s.words.map((w) => ({
               word: w.word,
-              start: Number((w.start + nominalStart).toFixed(2)),
-              end: Number((w.end + nominalStart).toFixed(2)),
+              start: Number((w.start + extractStart).toFixed(2)),
+              end: Number((w.end + extractStart).toFixed(2)),
             })),
           }))
           .filter((s) => i === 0 || s.end >= nominalStart - 0.15);
@@ -307,9 +308,7 @@ async function runProcessVideo(
       // ($0.00/min); only the OpenAI backup incurs $0.006/min.
       const usesPaidBackup =
         (transcription.provider === 'openai' || transcription.provider === 'mixed') &&
-        !Boolean(
-          process.env.GROQ_API_KEY && !process.env.GROQ_API_KEY.includes('YourGroqApiKey')
-        );
+        !Boolean(getRealEnv('GROQ_API_KEY'));
       const durationMinutes = (transcription.duration || 60) / 60;
       const estimatedCostUsd = Number((durationMinutes * (usesPaidBackup ? 0.006 : 0) + 0.0005).toFixed(4));
       await recordApiSpend(estimatedCostUsd).catch(() => {});

@@ -58,9 +58,23 @@ async function readJobFromR2(id: string): Promise<VideoJobRecord | null> {
   }
 }
 
+let supabaseUnreachableUntil = 0;
+const SUPABASE_COOLDOWN_MS = 60_000;
+
+function markSupabaseUnreachable(err: any) {
+  const msg = String(err?.message || err || '');
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|ETIMEDOUT|network|timeout/i.test(msg)) {
+    supabaseUnreachableUntil = Date.now() + SUPABASE_COOLDOWN_MS;
+  }
+}
+
+function canAttemptSupabase(): boolean {
+  return Boolean(getSupabaseAdmin()) && Date.now() >= supabaseUnreachableUntil;
+}
+
 /** Supabase jobs.user_id is a UUID FK — demo/non-UUID users run on the in-memory store. */
 function useSupabaseFor(userId: string): boolean {
-  return Boolean(getSupabaseAdmin()) && UUID_RE.test(userId);
+  return canAttemptSupabase() && UUID_RE.test(userId);
 }
 
 function rowToRecord(row: any, fallbackUserId?: string): VideoJobRecord {
@@ -122,9 +136,12 @@ export async function createJob(input: {
         .select('*')
         .single();
       if (error) throw error;
-      return rowToRecord(data, input.userId);
+      const record = rowToRecord(data, input.userId);
+      await persistJobToR2(record);
+      return record;
     } catch (err: any) {
-      console.warn('[Jobs] Supabase insert failed, using in-memory store:', err.message);
+      markSupabaseUnreachable(err);
+      console.warn('[Jobs] Supabase insert failed, using in-memory/R2 store:', err.message);
     }
   }
 
@@ -152,12 +169,15 @@ export async function createJob(input: {
 }
 
 export async function getJob(id: string): Promise<VideoJobRecord | null> {
-  const supabase = getSupabaseAdmin();
-  if (supabase) {
+  if (canAttemptSupabase() && UUID_RE.test(id)) {
     try {
+      const supabase = getSupabaseAdmin()!;
       const { data, error } = await supabase.from('jobs').select('*').eq('id', id).single();
       if (!error && data) return rowToRecord(data);
-    } catch (_) {}
+      if (error) markSupabaseUnreachable(error);
+    } catch (err: any) {
+      markSupabaseUnreachable(err);
+    }
   }
   const mem = inMemoryDb.jobs.get(id) as VideoJobRecord | undefined;
   if (mem) return mem;
@@ -208,9 +228,11 @@ export async function updateJob(
         })
         .eq('id', id);
       if (error) throw error;
+      await persistJobToR2(updated);
       return updated;
     } catch (err: any) {
-      console.warn('[Jobs] Supabase update failed, using in-memory store:', err.message);
+      markSupabaseUnreachable(err);
+      console.warn('[Jobs] Supabase update failed, using in-memory/R2 store:', err.message);
     }
   }
 
