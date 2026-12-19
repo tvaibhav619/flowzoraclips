@@ -19,9 +19,14 @@ function getR2PublicDomain(): string {
 }
 
 function getR2Client(): S3Client | null {
-  const accountId = getRealEnv('R2_ACCOUNT_ID');
-  const accessKeyId = getRealEnv('R2_ACCESS_KEY_ID');
-  const secretAccessKey = getRealEnv('R2_SECRET_ACCESS_KEY');
+  const rawAccountId = getRealEnv('R2_ACCOUNT_ID') || '';
+  const accountId = rawAccountId
+    .replace(/^https?:\/\//i, '')
+    .replace(/\.r2\.cloudflarestorage\.com.*$/i, '')
+    .replace(/\/+$/, '')
+    .trim();
+  const accessKeyId = getRealEnv('R2_ACCESS_KEY_ID')?.trim();
+  const secretAccessKey = getRealEnv('R2_SECRET_ACCESS_KEY')?.trim();
 
   if (!accountId || !accessKeyId || !secretAccessKey) {
     return null;
@@ -35,6 +40,10 @@ function getR2Client(): S3Client | null {
       secretAccessKey,
     },
     forcePathStyle: true,
+    // AWS SDK v3.729+ injects x-amz-checksum-crc32=AAAAAA== onto presigned
+    // PutObject URLs by default, which breaks browser direct PUTs to Cloudflare R2.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   });
 }
 

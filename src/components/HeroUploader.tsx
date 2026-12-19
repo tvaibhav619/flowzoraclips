@@ -183,6 +183,10 @@ export default function HeroUploader() {
 
         if (presignData?.success && presignData.uploadUrl && !presignData.isSimulated) {
           const uploadContentType = presignData.contentType || selectedFile.type || 'video/mp4';
+          let uploadHost = 'Cloudflare R2';
+          try {
+            uploadHost = new URL(presignData.uploadUrl).host;
+          } catch {}
           setStatusMessage(`Uploading media (${fileSizeMB.toFixed(1)} MB) to Cloudflare R2...`);
           await new Promise<void>((resolve, reject) => {
             const xhr = new XMLHttpRequest();
@@ -199,10 +203,17 @@ export default function HeroUploader() {
               if (xhr.status >= 200 && xhr.status < 300) {
                 resolve();
               } else {
-                reject(new Error(`Cloud storage upload failed with status ${xhr.status}`));
+                const detail = xhr.responseText ? `: ${xhr.responseText.slice(0, 120)}` : '';
+                reject(new Error(`Cloudflare R2 upload failed with HTTP ${xhr.status}${detail}`));
               }
             };
-            xhr.onerror = () => reject(new Error('Network error during cloud storage upload'));
+            xhr.onerror = () =>
+              reject(
+                new Error(
+                  `Browser upload to ${uploadHost} was blocked before completing (HTTP 0). This is usually a missing CORS policy on your Cloudflare R2 bucket allowing PUT + Content-Type from ${window.location.origin}, or a network/ad-blocker interruption.`
+                )
+              );
+            xhr.onabort = () => reject(new Error('Upload was aborted before finishing.'));
             xhr.send(selectedFile);
           });
 
@@ -216,9 +227,7 @@ export default function HeroUploader() {
       } catch (uploadErr: any) {
         console.warn('[Upload] Direct R2 upload error:', uploadErr.message);
         if (fileSizeMB > 4.5) {
-          setErrorMessage(
-            `Direct upload error: ${uploadErr.message}. For files larger than 4.5 MB, ensure Cloudflare R2 is configured.`
-          );
+          setErrorMessage(`Direct upload error: ${uploadErr.message}`);
           return;
         }
       }
