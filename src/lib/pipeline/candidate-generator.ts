@@ -212,16 +212,19 @@ export function generateCandidateSegments(
   if (candidates.length === 0 && words.length > 0) {
     const chunkDur = Math.min(ABSOLUTE_MAX_CLIP_DURATION_SEC, totalDuration || words[words.length - 1].end);
     const sliceWords = words.filter((w) => w.end <= chunkDur);
-    const finalDur = sliceWords.length > 0 ? sliceWords[sliceWords.length - 1].end : chunkDur;
+    const finalWords = sliceWords.length > 0 ? sliceWords : words;
+    const finalStart = finalWords[0].start;
+    const finalEnd = finalWords[finalWords.length - 1].end;
+    const finalDur = Math.max(0.1, finalEnd - finalStart);
     candidates.push({
       id: 'candidate-0',
-      startTime: 0,
-      endTime: Number(finalDur.toFixed(2)),
+      startTime: Number(finalStart.toFixed(2)),
+      endTime: Number(finalEnd.toFixed(2)),
       duration: Number(finalDur.toFixed(2)),
-      text: sliceWords.map((w) => w.word).join(' '),
-      words: sliceWords,
-      firstSentence: sliceWords.slice(0, 10).map((w) => w.word).join(' '),
-      lastSentence: sliceWords.slice(-10).map((w) => w.word).join(' '),
+      text: finalWords.map((w) => w.word).join(' '),
+      words: finalWords,
+      firstSentence: finalWords.slice(0, 10).map((w) => w.word).join(' '),
+      lastSentence: finalWords.slice(-10).map((w) => w.word).join(' '),
       snappedToBoundary: false,
     });
   }

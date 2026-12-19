@@ -3,11 +3,12 @@ import { runTextPipeline } from '@/lib/pipeline/pipeline-orchestrator';
 import { SourceLanguage, ScriptPreference } from '@/lib/pipeline/types';
 import { validateProcessingEligibility, deductCredit, refundCreditOnFailure } from '@/lib/billing/credits';
 import { checkSpendKillSwitch, recordApiSpend } from '@/lib/billing/kill-switch';
-import { extractAudioBuffer, isVideoFile, probeMediaDurationSec } from '@/lib/pipeline/audio-extractor';
+import { extractAudioBuffer, isVideoFile, normalizeAudioToMp3IfNeeded, probeMediaDurationSec } from '@/lib/pipeline/audio-extractor';
 import { inMemoryR2, getBufferFromR2, uploadBufferToR2 } from '@/lib/storage/r2';
 import { inMemoryClips } from '@/lib/pipeline/video-exporter';
 import { createJob, updateJob } from '@/lib/jobs/store';
 import { inngest, isInngestConfigured, PROCESS_VIDEO_EVENT } from '@/inngest/client';
+import { getRealEnv } from '@/lib/config/env';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -148,7 +149,9 @@ export async function POST(req: NextRequest) {
         throw new Error(`Audio extraction failed: ${extractErr.message}`);
       }
     } else {
-      audioBuffer = r2Buffer;
+      const normalized = await normalizeAudioToMp3IfNeeded(r2Buffer, filename);
+      audioBuffer = normalized.audioBuffer;
+      audioFilename = normalized.audioFilename;
     }
 
     await updateJob(job.id, { status: 'transcribing', progress: 30, stageDetail: 'Transcribing…' });
@@ -168,8 +171,10 @@ export async function POST(req: NextRequest) {
     await updateJob(job.id, { status: 'completed', progress: 100, stageDetail: '', resultKey });
 
     const durationMinutes = (result.duration || 60) / 60;
-    const isGroq = Boolean(process.env.GROQ_API_KEY && !process.env.GROQ_API_KEY.includes('YourGroqApiKey'));
-    await recordApiSpend(Number((durationMinutes * (isGroq ? 0 : 0.006) + 0.0005).toFixed(4))).catch(() => {});
+    const usesPaidBackup =
+      (result.transcriptionProvider === 'openai' || result.transcriptionProvider === 'mixed') &&
+      !Boolean(getRealEnv('GROQ_API_KEY'));
+    await recordApiSpend(Number((durationMinutes * (usesPaidBackup ? 0.006 : 0) + 0.0005).toFixed(4))).catch(() => {});
 
     return NextResponse.json({
       success: true,

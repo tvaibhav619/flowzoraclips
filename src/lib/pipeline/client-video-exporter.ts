@@ -61,7 +61,7 @@ export async function exportClipInBrowser(
     onProgress,
   } = options;
 
-  const duration = Math.max(1, Math.min(35, endTime - startTime));
+  const duration = Math.max(1, Math.min(90, endTime - startTime));
   const safeEndTime = startTime + duration;
 
   // 1. Prepare video element and attach invisibly to DOM to prevent background tab frame throttling
@@ -89,9 +89,21 @@ export async function exportClipInBrowser(
   }
 
   await new Promise<void>((resolve, reject) => {
-    video.onloadedmetadata = () => resolve();
-    video.onerror = () => reject(new Error('Failed to load video media in browser'));
-    setTimeout(() => reject(new Error('Timeout loading video metadata in browser')), 15000);
+    if (video.readyState >= 1) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      reject(new Error('Timeout loading video metadata in browser'));
+    }, 15000);
+    video.onloadedmetadata = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    video.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('Failed to load video media in browser'));
+    };
   });
 
   // 2. Prepare canvas dimensions for requested aspect ratio

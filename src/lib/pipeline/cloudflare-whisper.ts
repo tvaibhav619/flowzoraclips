@@ -1,6 +1,7 @@
 import { TranscriptSegment, WordTimestamp, SourceLanguage } from './types';
 import { splitAudioBufferIntoChunks } from './audio-extractor';
 import { recordApiUsage } from '@/lib/usage/usage-tracker';
+import { getRealEnv } from '@/lib/config/env';
 
 export interface CloudflareTranscriptionResult {
   text: string;
@@ -30,7 +31,7 @@ export const DEFAULT_CLOUDFLARE_WHISPER_MODEL = CLOUDFLARE_WHISPER_MODEL;
  * Env: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN.
  */
 export function isCloudflareWhisperConfigured(): boolean {
-  return Boolean(process.env.CLOUDFLARE_ACCOUNT_ID?.trim() && process.env.CLOUDFLARE_API_TOKEN?.trim());
+  return Boolean(getRealEnv('CLOUDFLARE_ACCOUNT_ID') && getRealEnv('CLOUDFLARE_API_TOKEN'));
 }
 
 export function getCloudflareWhisperModel(): string {
@@ -48,7 +49,7 @@ function getModel(): string {
  * (Account IDs are 32 hex chars; a Zone ID pasted here will not route.)
  */
 function getAccountId(): string {
-  const id = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+  const id = getRealEnv('CLOUDFLARE_ACCOUNT_ID') || '';
   if (!/^[a-f0-9]{32}$/i.test(id)) {
     throw new Error(
       'Cloudflare Workers AI account ID looks invalid (expected the 32-character hex Account ID from the Cloudflare dashboard overview page, not a Zone ID). Check CLOUDFLARE_ACCOUNT_ID.'
@@ -58,7 +59,7 @@ function getAccountId(): string {
 }
 
 function getApiToken(): string {
-  const token = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
+  const token = getRealEnv('CLOUDFLARE_API_TOKEN') || '';
   if (!token) {
     throw new Error('Cloudflare Workers AI is not configured (CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN).');
   }

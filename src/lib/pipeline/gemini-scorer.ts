@@ -2,6 +2,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { CandidateScore, ScoreDimensions, ScoringEngine, ScoringFallbackReason, ScoringReport } from './types';
 import { CandidateWindow } from './candidate-generator';
 import { recordApiUsage, estimateTokens } from '@/lib/usage/usage-tracker';
+import { getRealEnv } from '@/lib/config/env';
 
 const SCORING_SYSTEM_INSTRUCTION = `You are an elite short-form video editor and algorithmic viral strategist specializing in Hindi, Hinglish, and English creator content (YouTube Shorts, Instagram Reels, TikTok).
 Your job is to evaluate candidate audio/video segments from long-form podcasts (each clip runs 15 to 90 seconds — long enough to carry the full context of one complete thought) and assign rigorous, explainable scores from 0.0 to 10.0 across 4 specific dimensions:
@@ -37,7 +38,7 @@ export async function scoreCandidateWithGemini(
   candidate: CandidateWindow,
   contextLanguage: string = 'hinglish'
 ): Promise<CandidateScore> {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY');
   // Defaults to no_api_key; overwritten if a call is attempted and fails.
   let fallbackReason: ScoringFallbackReason = 'no_api_key';
 
@@ -56,10 +57,7 @@ ${candidate.text}
 
 Evaluate this candidate and respond with structured JSON.`;
 
-      const configuredModel = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
-      const model = configuredModel === 'gemini-2.5-flash' || configuredModel === 'gemini-2.0-flash'
-        ? 'gemini-3.6-flash'
-        : configuredModel;
+      const model = getRealEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
 
       const response = await ai.models.generateContent({
         model,
@@ -131,8 +129,8 @@ async function scoreCandidateWithGroq(
   candidate: CandidateWindow,
   contextLanguage: string = 'hinglish'
 ): Promise<CandidateScore | null> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey || apiKey.includes('YourGroqApiKey')) return null;
+  const apiKey = getRealEnv('GROQ_API_KEY');
+  if (!apiKey) return null;
   // Groq's recommended replacement for the retired llama-3.3-70b-versatile.
   const configured = (process.env.GROQ_SCORING_MODEL || '').trim();
   const models = configured

@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { getRealEnv, isRealHttpUrl } from '@/lib/config/env';
 
 // In-memory fallback database for local development and testing when Supabase keys are not set
 class InMemoryDatabase {
@@ -36,10 +37,10 @@ export const inMemoryDb = new InMemoryDatabase();
 let supabaseInstance: SupabaseClient | null = null;
 
 export function getSupabaseClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = getRealEnv('NEXT_PUBLIC_SUPABASE_URL');
+  const anonKey = getRealEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY');
 
-  if (!url || !anonKey) {
+  if (!url || !anonKey || !isRealHttpUrl(url)) {
     return null;
   }
 
@@ -51,10 +52,10 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 export function getSupabaseAdmin(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = getRealEnv('NEXT_PUBLIC_SUPABASE_URL');
+  const serviceKey = getRealEnv('SUPABASE_SERVICE_ROLE_KEY') || getRealEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY');
 
-  if (!url || !serviceKey) {
+  if (!url || !serviceKey || !isRealHttpUrl(url)) {
     return null;
   }
 

@@ -5,26 +5,34 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
-const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
-const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
-const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME || 'flowzora-clips';
-const R2_PUBLIC_DOMAIN = process.env.R2_PUBLIC_DOMAIN || 'https://r2.flowzoraclips.com';
+import { getRealEnv } from '@/lib/config/env';
 
 // Local in-memory simulation storage
 export const inMemoryR2 = new Map<string, { buffer: Buffer; contentType: string; uploadedAt: string }>();
 
+function getR2BucketName(): string {
+  return getRealEnv('R2_BUCKET_NAME') || 'flowzora-clips';
+}
+
+function getR2PublicDomain(): string {
+  return (getRealEnv('R2_PUBLIC_DOMAIN') || 'https://r2.flowzoraclips.com').replace(/\/$/, '');
+}
+
 function getR2Client(): S3Client | null {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
+  const accountId = getRealEnv('R2_ACCOUNT_ID');
+  const accessKeyId = getRealEnv('R2_ACCESS_KEY_ID');
+  const secretAccessKey = getRealEnv('R2_SECRET_ACCESS_KEY');
+
+  if (!accountId || !accessKeyId || !secretAccessKey) {
     return null;
   }
 
   return new S3Client({
     region: 'auto',
-    endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
     credentials: {
-      accessKeyId: R2_ACCESS_KEY_ID,
-      secretAccessKey: R2_SECRET_ACCESS_KEY,
+      accessKeyId,
+      secretAccessKey,
     },
     forcePathStyle: true,
   });
@@ -62,13 +70,13 @@ export async function getPresignedUploadUrl({
 
   if (client) {
     const command = new PutObjectCommand({
-      Bucket: R2_BUCKET_NAME,
+      Bucket: getR2BucketName(),
       Key: fileKey,
       ContentType: contentType,
     });
 
     const uploadUrl = await getSignedUrl(client, command, { expiresIn: expiresInSec });
-    const publicUrl = `${R2_PUBLIC_DOMAIN}/${fileKey}`;
+    const publicUrl = `${getR2PublicDomain()}/${fileKey}`;
 
     return {
       uploadUrl,
@@ -98,13 +106,13 @@ export async function getPresignedDownloadUrl(fileKey: string, expiresInSec: num
 
   if (client) {
     const command = new GetObjectCommand({
-      Bucket: R2_BUCKET_NAME,
+      Bucket: getR2BucketName(),
       Key: fileKey,
     });
     return getSignedUrl(client, command, { expiresIn: expiresInSec });
   }
 
-  return `${R2_PUBLIC_DOMAIN}/${fileKey}`;
+  return `${getR2PublicDomain()}/${fileKey}`;
 }
 
 /**
@@ -120,7 +128,7 @@ export async function uploadBufferToR2(
   if (client) {
     await client.send(
       new PutObjectCommand({
-        Bucket: R2_BUCKET_NAME,
+        Bucket: getR2BucketName(),
         Key: fileKey,
         Body: buffer,
         ContentType: contentType,
@@ -128,7 +136,7 @@ export async function uploadBufferToR2(
     );
     return {
       fileKey,
-      publicUrl: `${R2_PUBLIC_DOMAIN}/${fileKey}`,
+      publicUrl: `${getR2PublicDomain()}/${fileKey}`,
     };
   }
 
@@ -155,7 +163,7 @@ export async function getBufferFromR2(fileKey: string): Promise<Buffer | null> {
     try {
       const res = await client.send(
         new GetObjectCommand({
-          Bucket: R2_BUCKET_NAME,
+          Bucket: getR2BucketName(),
           Key: fileKey,
         })
       );

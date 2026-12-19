@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type, Schema } from '@google/genai';
 import { ScriptPreference } from './types';
+import { getRealEnv } from '@/lib/config/env';
 
 export interface SocialCopyRequest {
   clipId: string;
@@ -26,7 +27,7 @@ export interface SocialCopyResult {
 }
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY');
   if (!apiKey) return null;
   return new GoogleGenAI({ apiKey });
 }
@@ -90,10 +91,7 @@ ${scriptDirective}
 
 Return a clean, high-impact JSON object matching the requested schema.`;
 
-      const configuredModel = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
-      const model = configuredModel === 'gemini-2.5-flash' || configuredModel === 'gemini-2.0-flash'
-        ? 'gemini-3.6-flash'
-        : configuredModel;
+      const model = getRealEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
 
       const response = await ai.models.generateContent({
         model,
@@ -134,27 +132,32 @@ Return a clean, high-impact JSON object matching the requested schema.`;
  * Deterministic, high-quality rule-based generator used during development or when Gemini API key is unset.
  */
 function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
-  const isDevanagari = req.scriptPreference === 'devanagari';
+  const scriptPref = req.scriptPreference || 'romanized';
+  const isDevanagari = scriptPref === 'devanagari';
+  const cleaned = (req.transcriptSnippet || '').replace(/\s+/g, ' ').trim();
+  const sentences = cleaned.split(/(?<=[.?!।॥])\s+/).filter(Boolean);
+  const firstSentence = sentences[0] || cleaned || 'Key insight from this episode';
+  const shortTitle =
+    firstSentence.length > 56
+      ? `${firstSentence.slice(0, 53).replace(/\s+\S*$/, '')}…`
+      : firstSentence;
 
-  let title = '';
-  let hook = '';
-  let caption = '';
-  let hashtags: string[] = [];
-  let pinnedComment = '';
-
-  if (isDevanagari) {
-    title = 'असली प्यार क्या होता है? 💔 (Relationship Reality)';
-    hook = 'प्यार सिर्फ हार्मोंस नहीं है। जब मुश्किल समय आता है, तब पता चलता है कि कौन साथ खड़ा है।';
-    caption = req.transcriptSnippet || 'लव इस अंडरस्टैंडिंग, गिविंग स्पेस टू ईच अदर, ग्रोइंग टूगेदर। मुश्किल वक्त में जो एक दूसरे को संभालते हैं, वही असली प्यार है। देखिए पूरा क्लिप और अपनी राय बताएं!';
-    hashtags = ['#RelationshipAdvice', '#HindiPodcast', '#LoveReality', '#LifeLessons', '#PodcastShorts', '#EmotionalIntelligence'];
-    pinnedComment = 'आपके हिसाब से रिश्ते में सबसे ज़रूरी चीज़ क्या है? अंडरस्टैंडिंग या स्पेस? कमेंट्स में बताएं 👇';
-  } else {
-    title = 'What Real Love Actually Looks Like 💔';
-    hook = 'Love is not just hormones or excitement. In crisis and despair, that is when you find out what love truly means.';
-    caption = req.transcriptSnippet || 'Love is understanding, giving space to each other, and growing together. When difficult times hit, the people who hold each other up define real love. Watch till the end.';
-    hashtags = ['#PodcastClip', '#HinglishPodcast', '#RelationshipRealities', '#LifeAdvice', '#ViralReels', '#LoveAndGrowth'];
-    pinnedComment = 'What matters more in a long-term relationship: giving space or constant communication? Drop your thoughts below 👇';
-  }
+  const title = shortTitle;
+  const hook =
+    req.reasoning && req.reasoning.trim()
+      ? `${firstSentence} — ${req.reasoning.trim()}`
+      : firstSentence;
+  const caption = cleaned
+    ? `${cleaned}${isDevanagari ? ' — अपनी राय कमेंट्स में बताएं!' : ' — What is your take? Drop your thoughts in the comments.'}`
+    : isDevanagari
+      ? 'इस क्लिप का पूरा संदेश देखें और अपनी राय कमेंट्स में बताएं!'
+      : 'Watch the full clip and share your thoughts in the comments.';
+  const hashtags = isDevanagari
+    ? ['#HindiPodcast', '#Shorts', '#Reels', '#CreatorClips', '#PodcastHighlights']
+    : ['#PodcastClip', '#Shorts', '#Reels', '#CreatorEconomy', '#PodcastHighlights'];
+  const pinnedComment = isDevanagari
+    ? 'इस बात पर आपकी क्या राय है? कमेंट्स में बताएं।'
+    : 'Agree or disagree with this takeaway? Share your perspective below.';
 
   return {
     clipId: req.clipId,
@@ -163,11 +166,11 @@ function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
     caption,
     hashtags,
     pinnedComment,
-    scriptPreference: req.scriptPreference || 'romanized',
+    scriptPreference: scriptPref,
     platformRecommendations: {
       youtubeShorts: `${title}\n\n${hook}\n\n${hashtags.join(' ')}`,
       instagramReels: `${hook}\n\n${caption}\n.\n.\n${hashtags.join(' ')}`,
-      linkedInPost: `💡 Key Takeaway on Building in Public:\n\n${caption}\n\n👉 What has your experience been? Let's discuss below.\n\n${hashtags.slice(0, 4).join(' ')}`,
+      linkedInPost: `Key Takeaway:\n\n${caption}\n\nWhat has your experience been? Let's discuss below.\n\n${hashtags.slice(0, 4).join(' ')}`,
     },
   };
 }

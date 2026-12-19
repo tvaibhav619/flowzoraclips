@@ -48,14 +48,16 @@ export default function HeroUploader() {
     if (selectedFile) {
       const url = URL.createObjectURL(selectedFile);
       setSourceMediaUrl(url);
-      setSourceMediaType(selectedFile.type.startsWith('video') ? 'video' : 'audio');
+      const isVideoByName = /\.(mp4|mov|m4v|webm|mkv|avi|wmv|flv)$/i.test(selectedFile.name);
+      const isAudioByName = /\.(mp3|wav|m4a|ogg|flac)$/i.test(selectedFile.name);
+      const isAudio = selectedFile.type.startsWith('audio') || (!selectedFile.type && isAudioByName);
+      const isVideo = selectedFile.type.startsWith('video') || (!isAudio && isVideoByName);
+      setSourceMediaType(isVideo ? 'video' : 'audio');
       setSourceVideoKey('');
       setSourceDurationSec(null);
 
       let cancelled = false;
-      const probeEl = document.createElement(
-        selectedFile.type.startsWith('audio') ? 'audio' : 'video'
-      );
+      const probeEl = document.createElement(isAudio ? 'audio' : 'video');
       probeEl.preload = 'metadata';
       probeEl.onloadedmetadata = () => {
         if (!cancelled && Number.isFinite(probeEl.duration) && probeEl.duration > 0) {
@@ -102,10 +104,19 @@ export default function HeroUploader() {
     dedupedCount: 0,
   });
   const [transcriptionProvider, setTranscriptionProvider] = useState<string>('cloudflare');
+  const [scoringNotice, setScoringNotice] = useState<string | null>(null);
+  const statusTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearStatusTimers = () => {
+    for (const t of statusTimersRef.current) clearTimeout(t);
+    statusTimersRef.current = [];
+  };
 
   const handleRunPipeline = async () => {
+    clearStatusTimers();
     setIsProcessing(true);
     setErrorMessage(null);
+    setScoringNotice(null);
     setRequiresTopup(false);
     setUploadProgress(null);
     setStatusMessage('Preparing processing pipeline...');
@@ -162,12 +173,21 @@ export default function HeroUploader() {
           presignData = JSON.parse(presignText);
         } catch (_) {}
 
+        if (presignRes.status === 400 || presignRes.status === 403) {
+          setErrorMessage(presignData?.error || `File rejected by server (${presignRes.status}).`);
+          if ((presignData?.error || '').toLowerCase().includes('exceeds')) {
+            setRequiresTopup(true);
+          }
+          return;
+        }
+
         if (presignData?.success && presignData.uploadUrl && !presignData.isSimulated) {
+          const uploadContentType = presignData.contentType || selectedFile.type || 'video/mp4';
           setStatusMessage(`Uploading media (${fileSizeMB.toFixed(1)} MB) to Cloudflare R2...`);
           await new Promise<void>((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             xhr.open('PUT', presignData.uploadUrl);
-            xhr.setRequestHeader('Content-Type', selectedFile.type || 'video/mp4');
+            xhr.setRequestHeader('Content-Type', uploadContentType);
             xhr.upload.onprogress = (evt) => {
               if (evt.lengthComputable) {
                 const pct = Math.round((evt.loaded / evt.total) * 100);
@@ -189,9 +209,8 @@ export default function HeroUploader() {
           uploadedR2FileKey = presignData.fileKey;
         } else if (fileSizeMB > 4.5) {
           setErrorMessage(
-            `File size (${fileSizeMB.toFixed(1)} MB) exceeds the 4.5 MB serverless limit. Configure Cloudflare R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) to process larger files.`
+            `File size (${fileSizeMB.toFixed(1)} MB) exceeds the 4.5 MB serverless limit. Configure real Cloudflare R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) to process larger files.`
           );
-          setIsProcessing(false);
           return;
         }
       } catch (uploadErr: any) {
@@ -200,7 +219,6 @@ export default function HeroUploader() {
           setErrorMessage(
             `Direct upload error: ${uploadErr.message}. For files larger than 4.5 MB, ensure Cloudflare R2 is configured.`
           );
-          setIsProcessing(false);
           return;
         }
       }
@@ -208,9 +226,11 @@ export default function HeroUploader() {
       const isQueuedFlow = Boolean(uploadedR2FileKey);
       if (!isQueuedFlow) {
         setStatusMessage('Transcribing speech with word-level timestamps...');
-        setTimeout(() => setStatusMessage('Detecting filler words...'), 350);
-        setTimeout(() => setStatusMessage('Snapping windows to semantic sentence boundaries...'), 700);
-        setTimeout(() => setStatusMessage('Scoring Hook, Coherence, Emotion & Trend via Gemini...'), 1100);
+        statusTimersRef.current = [
+          setTimeout(() => setStatusMessage('Detecting filler words...'), 350),
+          setTimeout(() => setStatusMessage('Snapping windows to semantic sentence boundaries...'), 700),
+          setTimeout(() => setStatusMessage('Scoring Hook, Coherence, Emotion & Trend via Gemini...'), 1100),
+        ];
       } else {
         setStatusMessage('Starting background processing job…');
       }
@@ -338,6 +358,8 @@ export default function HeroUploader() {
         setTranscriptionProvider(
           d.transcriptionProvider || d.transcription?.provider || 'cloudflare'
         );
+        const scoring = json.scoring || d.scoring;
+        setScoringNotice(scoring?.degraded && scoring?.message ? scoring.message : null);
         setShowResults(true);
 
         if (json.sourceVideoKey) {
@@ -354,6 +376,7 @@ export default function HeroUploader() {
       console.error('Pipeline call failed:', err);
       setErrorMessage(err.message || 'Pipeline analysis failed');
     } finally {
+      clearStatusTimers();
       setIsProcessing(false);
       setStatusMessage('');
       setUploadProgress(null);
@@ -413,7 +436,7 @@ export default function HeroUploader() {
           words: clip.words || [],
           transcriptSnippet: clip.transcriptSnippet || '',
           scriptPreference,
-          format: '9:16',
+          format: aspectRatio,
           fitMode: 'fit',
           onProgress: (pct) => setExportProgress(pct),
         });
@@ -433,7 +456,7 @@ export default function HeroUploader() {
     }
 
     try {
-      const exportFormat = '9:16';
+      const exportFormat = aspectRatio;
       const res = await fetch('/api/export/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -457,7 +480,7 @@ export default function HeroUploader() {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `flowzora_${clip.id}_reels_shorts_9x16.mp4`;
+        a.download = `flowzora_${clip.id}_${exportFormat.replace(':', 'x')}.mp4`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -466,19 +489,17 @@ export default function HeroUploader() {
         if (json.success && json.export?.downloadUrl) {
           const a = document.createElement('a');
           a.href = json.export.downloadUrl;
-          a.download = `flowzora_${clip.id}_reels_shorts_9x16.mp4`;
+          a.download = `flowzora_${clip.id}_${exportFormat.replace(':', 'x')}.mp4`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
         } else {
-          const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=9:16&startTime=${clip.startTime}&endTime=${clip.endTime}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=fit`;
-          window.location.href = fallbackUrl;
+          setErrorMessage(json.error || 'Could not export this clip right now.');
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Export download failed:', err);
-      const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=9:16&startTime=${clip.startTime}&endTime=${clip.endTime}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=fit`;
-      window.location.href = fallbackUrl;
+      setErrorMessage(err?.message || 'Export download failed.');
     } finally {
       setExportingClipId(null);
       setExportProgress(null);
@@ -562,7 +583,7 @@ export default function HeroUploader() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="video/mp4,video/quicktime,audio/mpeg,audio/wav"
+            accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/ogg,audio/flac,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac"
             onChange={(e) => {
               if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
             }}
@@ -598,7 +619,7 @@ export default function HeroUploader() {
             )}
           </p>
           <p className="mt-1 text-xs text-[#6b6e75] dark:text-[#8b91a1] pointer-events-none">
-            MP4, MOV, MP3, WAV · Up to 3 hours · Direct cloud upload
+            MP4, MOV, WebM, MKV, MP3, WAV, M4A · Up to 3 hours
           </p>
 
           {selectedFile && (
@@ -649,6 +670,19 @@ export default function HeroUploader() {
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#b91c1c] dark:text-[#f87171]" />
             <p className="text-xs font-medium text-[#7f1d1d] dark:text-[#fecaca] break-words leading-relaxed">
               {errorMessage}
+            </p>
+          </div>
+        )}
+
+        {/* Degraded Scoring Notice */}
+        {scoringNotice && !errorMessage && (
+          <div
+            role="status"
+            className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-950/40 p-3.5 flex items-start gap-2.5"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <p className="text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
+              {scoringNotice}
             </p>
           </div>
         )}

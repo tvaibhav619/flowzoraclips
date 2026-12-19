@@ -4,6 +4,7 @@ import { getBufferFromR2, uploadBufferToR2 } from '@/lib/storage/r2';
 import {
   extractAudioBuffer,
   isVideoFile,
+  normalizeAudioToMp3IfNeeded,
   probeMediaDurationSec,
   splitAudioBufferIntoChunks,
 } from '@/lib/pipeline/audio-extractor';
@@ -95,13 +96,17 @@ async function runProcessVideo(
           throw new Error(`Audio extraction failed: ${extractErr.message}`);
         }
       } else {
-        audioBuffer = source;
+        const normalized = await normalizeAudioToMp3IfNeeded(source, filename);
+        audioBuffer = normalized.audioBuffer;
+        audioFilename = normalized.audioFilename;
       }
 
       const probed = await probeMediaDurationSec(source, filename).catch(() => null);
       const { chunks, estimatedTotalSec } = await splitAudioBufferIntoChunks(audioBuffer, {
         chunkTargetBytes: CHUNK_TARGET_BYTES,
         maxChunks: MAX_CHUNKS,
+        knownDurationSec: probed ?? undefined,
+        inputFilename: audioFilename,
       });
       const durationSec = probed && probed > 0 ? Math.round(probed) : Math.round(estimatedTotalSec);
 
@@ -120,6 +125,7 @@ async function runProcessVideo(
       return {
         chunkKeys,
         offsets: chunks.map((c) => Number(c.startSec.toFixed(2))),
+        extractOffsets: chunks.map((c) => Number(c.extractStartSec.toFixed(2))),
         durationSec,
         audioFilename,
       };
@@ -140,19 +146,20 @@ async function runProcessVideo(
     for (let i = 0; i < numChunks; i++) {
       const chunkKey = prep.chunkKeys[i];
       const nominalStart = prep.offsets[i];
+      const extractStart = prep.extractOffsets?.[i] ?? nominalStart;
       const part = await step.run(`transcribe-chunk-${i}`, async () => {
         const chunkBuffer = await getBufferFromR2(chunkKey);
         if (!chunkBuffer || chunkBuffer.length === 0) {
           throw new Error(`Missing audio chunk ${i + 1}/${numChunks} in storage.`);
         }
         const result = await transcribeSingleChunk(chunkBuffer, prep.audioFilename, language, config);
-        // Re-offset onto the full timeline; drop words inside the overlap
-        // region (covered by the previous chunk, which heard them whole).
+        // Re-offset onto the full timeline using extractStart (not nominalStart),
+        // then drop words inside the overlap region covered by the previous chunk.
         const words = result.words
           .map((w) => ({
             word: w.word,
-            start: Number((w.start + nominalStart).toFixed(2)),
-            end: Number((w.end + nominalStart).toFixed(2)),
+            start: Number((w.start + extractStart).toFixed(2)),
+            end: Number((w.end + extractStart).toFixed(2)),
           }))
           .filter((w) => i === 0 || w.start >= nominalStart - 0.15);
         const segments = result.segments

@@ -1,6 +1,8 @@
 import { TranscriptSegment, WordTimestamp, SourceLanguage } from './types';
 import { transcribeWithCloudflare, isCloudflareWhisperConfigured } from './cloudflare-whisper';
 import { recordApiUsage } from '@/lib/usage/usage-tracker';
+import { getRealEnv } from '@/lib/config/env';
+import { probeMediaDurationSec } from './audio-extractor';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -42,10 +44,10 @@ export async function transcribeAudio(
   // Priority order (strict): 1) Cloudflare Workers AI Whisper first,
   // 2) Groq / OpenAI Whisper ONLY as backup when Cloudflare fails or is
   // not configured. Groq is never tried first.
-  const groqKey = process.env.GROQ_API_KEY;
-  const openaiKey = process.env.OPENAI_API_KEY;
+  const groqKey = getRealEnv('GROQ_API_KEY');
+  const openaiKey = getRealEnv('OPENAI_API_KEY');
 
-  const isGroq = Boolean(groqKey && !groqKey.includes('YourGroqApiKey'));
+  const isGroq = Boolean(groqKey);
   const apiKey = isGroq ? groqKey : openaiKey;
   const endpoint = isGroq
     ? 'https://api.groq.com/openai/v1/audio/transcriptions'
@@ -57,7 +59,7 @@ export async function transcribeAudio(
 
   if (!cfConfigured && !hasBackup) {
     throw new Error(
-      'Transcription is not configured. Please set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (primary) and optionally GROQ_API_KEY (free backup) or OPENAI_API_KEY in your .env.local file.'
+      'Transcription API keys are not configured (placeholder values are ignored). Set real credentials for CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (primary), GROQ_API_KEY (free backup), or OPENAI_API_KEY in your environment variables / Settings > Secrets.'
     );
   }
 
@@ -104,15 +106,15 @@ export interface TranscribeCallConfig {
  * Exported for the background job pipeline.
  */
 export function resolveTranscriptionConfig(): TranscribeCallConfig {
-  const groqKey = process.env.GROQ_API_KEY;
-  const openaiKey = process.env.OPENAI_API_KEY;
-  const isGroq = Boolean(groqKey && !groqKey.includes('YourGroqApiKey'));
+  const groqKey = getRealEnv('GROQ_API_KEY');
+  const openaiKey = getRealEnv('OPENAI_API_KEY');
+  const isGroq = Boolean(groqKey);
   const apiKey = isGroq ? groqKey : openaiKey;
   if (!apiKey) {
     return { apiKey: null, endpoint: null, model: null };
   }
   return {
-    apiKey: apiKey as string,
+    apiKey,
     endpoint: isGroq
       ? 'https://api.groq.com/openai/v1/audio/transcriptions'
       : 'https://api.openai.com/v1/audio/transcriptions',
@@ -348,7 +350,9 @@ async function transcribeAudioInChunks(
   const BYTES_PER_SEC_64K = 8000; // 64kbps CBR mono MP3
 
   const totalBytes = audioBuffer.length;
-  const estimatedTotalSec = totalBytes / BYTES_PER_SEC_64K;
+  const probedTotalSec = await probeMediaDurationSec(audioBuffer, filename).catch(() => null);
+  const estimatedTotalSec =
+    probedTotalSec && probedTotalSec > 0 ? probedTotalSec : totalBytes / BYTES_PER_SEC_64K;
   const numChunks = Math.min(
     MAX_CHUNKS,
     Math.max(2, Math.ceil(totalBytes / CHUNK_TARGET_BYTES))
@@ -368,14 +372,11 @@ async function transcribeAudioInChunks(
 
   const tmpDir = os.tmpdir();
   const uid = `flowzora_chunk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const inPath = path.join(tmpDir, `${uid}_in.mp3`);
+  const inExt = path.extname(filename).toLowerCase() || '.mp3';
+  const inPath = path.join(tmpDir, `${uid}_in${inExt}`);
   console.log(
     `[Whisper] Audio ${(totalBytes / (1024 * 1024)).toFixed(1)} MB exceeds 25 MB limit — splitting into ${numChunks} chunks (~${Math.round(chunkDurationSec)}s each) for sequential transcription...`
   );
-  // Chunk boundaries can slice mid-word, leaving each side with a word
-  // fragment Whisper mis-transcribes. Every chunk after the first therefore
-  // starts OVERLAP_SEC early; words falling inside the overlapped region are
-  // dropped from the later chunk (the earlier chunk heard the word whole).
   const OVERLAP_SEC = 3;
   try {
     fs.writeFileSync(inPath, audioBuffer as Buffer);
@@ -385,18 +386,17 @@ async function transcribeAudioInChunks(
       const extractStart = i === 0 ? 0 : Math.max(0, nominalStart - OVERLAP_SEC);
       const nominalEnd =
         i === numChunks - 1 ? estimatedTotalSec : (i + 1) * chunkDurationSec;
-      // Last chunk takes the remainder so no audio is dropped to rounding.
       const durSec = Math.max(1, nominalEnd - extractStart);
       const outPath = path.join(tmpDir, `${uid}_part${i}.mp3`);
       try {
         await execFileAsync(ffmpegPath, [
           '-y',
           '-ss',
-          String(Math.floor(extractStart)),
+          extractStart.toFixed(2),
           '-i',
           inPath,
           '-t',
-          String(Math.ceil(durSec)),
+          durSec.toFixed(2),
           '-acodec',
           'libmp3lame',
           '-ab',

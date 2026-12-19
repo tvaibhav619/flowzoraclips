@@ -26,7 +26,7 @@ export async function extractAudioBuffer(
     throw new Error('FFmpeg not available.');
   }
   const tmpDir = os.tmpdir();
-  const uid = 'flowzora_' + Date.now();
+  const uid = 'flowzora_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
   const ext = path.extname(inputFilename).toLowerCase() || '.mp4';
   const inPath = path.join(tmpDir, uid + '_in' + ext);
   const outPath = path.join(tmpDir, uid + '_out.mp3');
@@ -50,10 +50,40 @@ export function isVideoFile(filename: string): boolean {
   return ['.mp4','.mov','.avi','.mkv','.webm','.m4v','.wmv','.flv'].includes(ext);
 }
 
+/**
+ * Normalizes audio uploads (WAV, M4A, OGG, FLAC, or high-bitrate MP3) into
+ * lightweight 64kbps mono 16kHz MP3 when needed so byte-based limits and
+ * chunk timestamp offsets remain accurate.
+ */
+export async function normalizeAudioToMp3IfNeeded(
+  inputBuffer: Buffer | Uint8Array,
+  inputFilename: string
+): Promise<{ audioBuffer: Buffer; audioFilename: string }> {
+  const buf = Buffer.from(inputBuffer);
+  const ext = path.extname(inputFilename).toLowerCase();
+  const isSmallMp3 = ext === '.mp3' && buf.length <= 10 * 1024 * 1024;
+  if (isSmallMp3) {
+    return { audioBuffer: buf, audioFilename: inputFilename };
+  }
+  const probedSec = await probeMediaDurationSec(buf, inputFilename).catch(() => null);
+  // Already ~64kbps mono MP3 (<= ~9.5 KB/s) — skip unnecessary re-encode
+  if (ext === '.mp3' && probedSec && probedSec > 0 && buf.length / probedSec <= 9500) {
+    return { audioBuffer: buf, audioFilename: inputFilename };
+  }
+  try {
+    return await extractAudioBuffer(buf, inputFilename);
+  } catch (err: any) {
+    console.warn(`[AudioExtractor] Could not normalize audio (${inputFilename}), continuing with original:`, err?.message || err);
+    return { audioBuffer: buf, audioFilename: inputFilename };
+  }
+}
+
 export interface AudioChunk {
   buffer: Buffer;
   /** Nominal (non-overlapped) start of this chunk on the full timeline. */
   startSec: number;
+  /** Actual extraction start (nominalStart - overlapSec for chunks > 0). */
+  extractStartSec: number;
   durationSec: number;
 }
 
@@ -65,7 +95,7 @@ export interface AudioChunk {
  */
 export async function splitAudioBufferIntoChunks(
   audioBuffer: Buffer | Uint8Array,
-  opts?: { chunkTargetBytes?: number; maxChunks?: number; overlapSec?: number }
+  opts?: { chunkTargetBytes?: number; maxChunks?: number; overlapSec?: number; knownDurationSec?: number; inputFilename?: string }
 ): Promise<{ chunks: AudioChunk[]; estimatedTotalSec: number }> {
   const chunkTargetBytes = opts?.chunkTargetBytes ?? 20 * 1024 * 1024;
   const maxChunks = opts?.maxChunks ?? 10; // 10 × 20 MB ≈ 400 min at 64kbps
@@ -80,12 +110,19 @@ export async function splitAudioBufferIntoChunks(
   }
 
   const totalBytes = audioBuffer.length;
-  const estimatedTotalSec = totalBytes / BYTES_PER_SEC_64K;
+  const inputName = opts?.inputFilename || 'audio.mp3';
+  const inputExt = path.extname(inputName).toLowerCase() || '.mp3';
+  const probedSec =
+    opts?.knownDurationSec && opts.knownDurationSec > 0
+      ? opts.knownDurationSec
+      : await probeMediaDurationSec(audioBuffer, inputName).catch(() => null);
+  const estimatedTotalSec =
+    probedSec && probedSec > 0 ? probedSec : totalBytes / BYTES_PER_SEC_64K;
   const numChunks = Math.min(maxChunks, Math.max(1, Math.ceil(totalBytes / chunkTargetBytes)));
 
   const tmpDir = os.tmpdir();
   const uid = 'flowzora_split_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  const inPath = path.join(tmpDir, uid + '_in.mp3');
+  const inPath = path.join(tmpDir, uid + '_in' + inputExt);
   try {
     fs.writeFileSync(inPath, audioBuffer as Buffer);
     const chunks: AudioChunk[] = [];
@@ -97,14 +134,15 @@ export async function splitAudioBufferIntoChunks(
       const outPath = path.join(tmpDir, `${uid}_part${i}.mp3`);
       try {
         await execFileAsync(ffmpegPath, [
-          '-y', '-ss', String(Math.floor(extractStart)), '-i', inPath,
-          '-t', String(Math.ceil(durSec)),
+          '-y', '-ss', extractStart.toFixed(2), '-i', inPath,
+          '-t', durSec.toFixed(2),
           '-acodec', 'libmp3lame', '-ab', '64k', '-ac', '1', '-ar', '16000',
           outPath,
         ]);
         chunks.push({
           buffer: fs.readFileSync(outPath),
           startSec: nominalStart,
+          extractStartSec: extractStart,
           durationSec: nominalEnd - nominalStart,
         });
       } finally {

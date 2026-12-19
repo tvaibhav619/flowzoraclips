@@ -53,7 +53,7 @@ export function buildVideoRenderJob(
     outputFilename = `${clipId}_${aspectRatio.replace(':', 'x')}.mp4`,
   } = request;
 
-  const duration = Number(Math.min(35, endTime - startTime).toFixed(2));
+  const duration = Number(Math.max(1, Math.min(90, endTime - startTime)).toFixed(2));
   const safeEndTime = Number((startTime + duration).toFixed(2));
 
   // 1. Calculate scene-aware crop and reframe
@@ -97,8 +97,8 @@ export function buildVideoRenderJob(
   // 4. Construct complete FFmpeg CLI arguments
   const ffmpegArgs = [
     '-ss', String(startTime),
-    '-to', String(endTime),
     '-i', sourceVideoUrl,
+    '-t', String(duration),
     '-vf', `"${filterString}"`,
     '-c:v', 'libx264',
     '-preset', 'fast',

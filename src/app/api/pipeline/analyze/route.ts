@@ -3,9 +3,10 @@ import { runTextPipeline } from '@/lib/pipeline/pipeline-orchestrator';
 import { SourceLanguage, ScriptPreference } from '@/lib/pipeline/types';
 import { validateProcessingEligibility, deductCredit, refundCreditOnFailure } from '@/lib/billing/credits';
 import { checkSpendKillSwitch, recordApiSpend } from '@/lib/billing/kill-switch';
-import { extractAudioBuffer, isVideoFile, probeMediaDurationSec } from '@/lib/pipeline/audio-extractor';
+import { extractAudioBuffer, isVideoFile, normalizeAudioToMp3IfNeeded, probeMediaDurationSec } from '@/lib/pipeline/audio-extractor';
 import { inMemoryR2, getBufferFromR2 } from '@/lib/storage/r2';
 import { inMemoryClips } from '@/lib/pipeline/video-exporter';
+import { getRealEnv } from '@/lib/config/env';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -77,6 +78,12 @@ export async function POST(req: NextRequest) {
       } catch (_) {}
 
       if (file) {
+        if (file.size === 0) {
+          return NextResponse.json(
+            { success: false, error: 'The uploaded file is empty (0 bytes). Please choose a valid video or audio file.' },
+            { status: 400 }
+          );
+        }
         const arrayBuf = await file.arrayBuffer();
         let rawBuffer = Buffer.from(arrayBuf);
         filename = file.name;
@@ -110,7 +117,9 @@ export async function POST(req: NextRequest) {
             );
           }
         } else {
-          audioBuffer = rawBuffer;
+          const normalized = await normalizeAudioToMp3IfNeeded(rawBuffer, filename);
+          audioBuffer = normalized.audioBuffer;
+          filename = normalized.audioFilename;
         }
 
         // Measure true duration from the container header — never guess from
@@ -139,6 +148,7 @@ export async function POST(req: NextRequest) {
         const r2Buffer = await getBufferFromR2(body.fileKey);
         if (r2Buffer && r2Buffer.length > 0) {
           if (isVideoFile(filename)) {
+            sourceVideoKey = body.fileKey;
             console.log(`[API] Video file from R2 detected (${(r2Buffer.length / 1048576).toFixed(1)} MB). Caching for export...`);
             inMemoryR2.set(body.fileKey, { buffer: r2Buffer, contentType: 'video/mp4', uploadedAt: new Date().toISOString() });
             inMemoryR2.set('latest_source.mp4', { buffer: r2Buffer, contentType: 'video/mp4', uploadedAt: new Date().toISOString() });
@@ -163,7 +173,9 @@ export async function POST(req: NextRequest) {
               );
             }
           } else {
-            audioBuffer = r2Buffer;
+            const normalized = await normalizeAudioToMp3IfNeeded(r2Buffer, filename);
+            audioBuffer = normalized.audioBuffer;
+            filename = normalized.audioFilename;
           }
           estimatedDurationSec = await resolveMeasuredDuration(r2Buffer, body.filename || filename, audioBuffer);
         } else {
@@ -237,7 +249,7 @@ export async function POST(req: NextRequest) {
     const durationMinutes = (result.duration || 60) / 60;
     const usesPaidBackup =
       (result.transcriptionProvider === 'openai' || result.transcriptionProvider === 'mixed') &&
-      !Boolean(process.env.GROQ_API_KEY && !process.env.GROQ_API_KEY.includes('YourGroqApiKey'));
+      !Boolean(getRealEnv('GROQ_API_KEY'));
     const transcriptionRate = usesPaidBackup ? 0.006 : 0.000;
     const estimatedCostUsd = Number((durationMinutes * transcriptionRate + 0.0005).toFixed(4));
     await recordApiSpend(estimatedCostUsd);

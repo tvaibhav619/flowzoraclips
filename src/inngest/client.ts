@@ -1,10 +1,11 @@
 import { Inngest } from 'inngest';
+import { getRealEnv } from '@/lib/config/env';
 
 export const inngest = new Inngest({ id: 'flowzora-clips' });
 
 /** True when the app can reach Inngest Cloud (queue available). */
 export function isInngestConfigured(): boolean {
-  return Boolean(process.env.INNGEST_EVENT_KEY);
+  return Boolean(getRealEnv('INNGEST_EVENT_KEY'));
 }
 
 export const PROCESS_VIDEO_EVENT = 'flowzora/process-video';

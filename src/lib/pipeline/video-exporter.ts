@@ -82,7 +82,7 @@ export async function exportClipToMp4(options: ExportRenderOptions): Promise<Exp
     burnedInCaptions = true,
   } = options;
 
-  const durationSec = Number(Math.min(35, endTime - startTime).toFixed(1));
+  const durationSec = Number(Math.max(1, Math.min(90, endTime - startTime)).toFixed(1));
   const jobId = `render-${clipId}-${Date.now()}`;
   const fileKey = `exports/${userId}/${jobId}_${format.replace(':', 'x')}.mp4`;
   const outputFilename = `flowzora_${clipId}_${Math.round(startTime)}s-${Math.round(endTime)}s_${format.replace(':', 'x')}.mp4`;
@@ -182,8 +182,13 @@ export async function exportClipToMp4(options: ExportRenderOptions): Promise<Exp
 
       assFilePath = path.join(os.tmpdir(), `flowzora_${clipId}_${Date.now()}.ass`);
       fs.writeFileSync(assFilePath, assContent, 'utf-8');
-      // Escape for FFmpeg on Windows: C\:/path/to/sub.ass
-      escapedAssPath = assFilePath.replace(/\\/g, '/').replace(':', '\\:');
+      // Escape for FFmpeg ass='...' filter across Windows/POSIX paths
+      escapedAssPath = assFilePath
+        .replace(/\\/g, '/')
+        .replace(/:/g, '\\:')
+        .replace(/'/g, "\\'")
+        .replace(/\[/g, '\\[')
+        .replace(/\]/g, '\\]');
     } catch (assErr) {
       console.warn('[Video Exporter] Failed to generate ASS subtitles:', assErr);
     }
@@ -470,11 +475,17 @@ export async function exportClipToMp4(options: ExportRenderOptions): Promise<Exp
     await uploadBufferToR2(fileKey, fallbackBuffer, 'video/mp4');
   }
 
+  if (!fallbackBuffer || fallbackBuffer.length <= 50000) {
+    throw new Error(
+      'Source video is not available on the server to render this clip. Re-upload the video or export directly in the browser.'
+    );
+  }
+
   return {
     jobId,
     clipId,
     format,
-    status: 'completed',
+    status: 'simulated',
     downloadUrl: `/api/export/render?clipId=${clipId}&download=true&format=${format}&startTime=${startTime}&endTime=${endTime}&sourceVideoUrl=${encodeURIComponent(sourceVideoUrl)}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&t=${Date.now()}`,
     fileKey,
     renderTimeSec: Math.max(2, Math.round(durationSec * 0.25)),

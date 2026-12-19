@@ -169,6 +169,10 @@ export async function deductCredit(userId: string, videoJobId: string): Promise<
  * Refunds 1 credit if a processing job fails, ensuring users are never double-charged.
  */
 export async function refundCreditOnFailure(userId: string, videoId: string): Promise<number> {
+  if (IS_COMPLETELY_FREE) {
+    return 999;
+  }
+
   const supabase = getSupabaseAdmin();
 
   if (supabase) {

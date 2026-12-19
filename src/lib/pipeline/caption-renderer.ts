@@ -147,7 +147,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     // Build karaoke animation string using {\k<duration_cs>} tags
     const karaokeTokens = line.words
       .map((w: any) => {
-        const text = scriptPreference === 'devanagari' && w.devanagari ? w.devanagari : w.word;
+        const rawText = scriptPreference === 'devanagari' && w.devanagari ? w.devanagari : w.word;
+        const text = String(rawText ?? '')
+          .replace(/\\/g, '\\\\')
+          .replace(/\{/g, '\\{')
+          .replace(/\}/g, '\\}');
         return `{\\k${w.durationCs}}${text}`;
       })
       .join(' ');

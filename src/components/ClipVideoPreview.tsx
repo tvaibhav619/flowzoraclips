@@ -73,9 +73,9 @@ export default function ClipVideoPreview({
 
   const clipStart = Math.max(0, clip.startTime || 0);
   const rawDuration = clip.duration || ((clip.endTime || 0) - clipStart) || 15;
-  const clipDuration = Math.min(35, Math.max(1, rawDuration));
+  const clipDuration = Math.min(90, Math.max(1, rawDuration));
   const clipEnd = clip.endTime && clip.endTime > clipStart
-    ? Math.min(clip.endTime, clipStart + 35)
+    ? Math.min(clip.endTime, clipStart + 90)
     : clipStart + clipDuration;
 
   // Memoize words with stable dependencies so phrases don't recompute every render.
