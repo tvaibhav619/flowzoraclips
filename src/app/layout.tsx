@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { GeistSans } from 'geist/font/sans';
-import { GeistMono } from 'geist/font/mono';
-import { Noto_Sans_Devanagari } from 'next/font/google';
+import { Plus_Jakarta_Sans, DM_Sans, IBM_Plex_Mono, Noto_Sans_Devanagari } from 'next/font/google';
 import GlobalAmbientBackground from '@/components/GlobalAmbientBackground';
 import './globals.css';
 
@@ -9,8 +7,29 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#000000',
+  themeColor: '#f4f4f3',
 };
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-jakarta',
+  display: 'swap',
+  weight: ['500', '600', '700', '800'],
+});
+
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+  weight: ['400', '500', '600', '700'],
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  variable: '--font-plex-mono',
+  display: 'swap',
+  weight: ['400', '500', '600'],
+});
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
   subsets: ['devanagari'],
@@ -57,6 +76,8 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('flowzora_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0b0b10');}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -65,9 +86,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`scroll-smooth ${GeistSans.variable} ${GeistMono.variable} ${notoSansDevanagari.variable}`}
+      suppressHydrationWarning
+      className={`scroll-smooth ${plusJakartaSans.variable} ${dmSans.variable} ${ibmPlexMono.variable} ${notoSansDevanagari.variable}`}
     >
-      <body className="bg-[#000000] text-[#EDEDED] font-sans antialiased selection:bg-[#10B981]/30 selection:text-[#10B981] relative min-h-screen">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="bg-[#f4f4f3] text-[#141416] dark:bg-[#0b0b10] dark:text-[#f4f4f5] font-sans antialiased selection:bg-[#4822a5]/15 selection:text-[#141416] dark:selection:bg-[#a78bfa]/30 dark:selection:text-white relative min-h-screen transition-colors duration-200">
         <GlobalAmbientBackground />
         <div className="relative z-10 flex min-h-screen flex-col">{children}</div>
       </body>

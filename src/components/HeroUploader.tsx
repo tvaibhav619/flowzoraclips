@@ -3,23 +3,18 @@
 import React, { useState, useRef } from 'react';
 import {
   Upload,
-  Sparkles,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
-  Flame,
   SplitSquareVertical,
-  Layers,
   Play,
-  Share2,
   Download,
   Loader2,
   ChevronDown,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { CandidateClip, AspectRatio, SourceLanguage } from '@/lib/pipeline/types';
 import ClipVideoPreview from '@/components/ClipVideoPreview';
-// import CheckoutButton from '@/components/CheckoutButton';
 import SocialCopyModal from '@/components/SocialCopyModal';
 import { exportClipInBrowser, isBrowserMp4RecordingSupported } from '@/lib/pipeline/client-video-exporter';
 
@@ -31,7 +26,6 @@ interface NaiveClip {
   cutMidSentence: boolean;
 }
 
-/** Human label for the transcription backend badge. */
 function providerLabel(provider: string): string {
   if (provider === 'cloudflare') return 'Cloudflare Workers AI';
   if (provider === 'openai') return 'OpenAI Whisper';
@@ -40,10 +34,6 @@ function providerLabel(provider: string): string {
 }
 
 export default function HeroUploader() {
-  // Spoken language of the source media. Drives the Whisper language hint +
-  // context prompt (matched vocabulary = fewer wrong words), filler-word
-  // detection, and Gemini scoring context. 'auto' lets Whisper detect per
-  // request and is the safest default when the language mix is unknown.
   const [language, setLanguage] = useState<SourceLanguage>('auto');
   const scriptPreference = 'english';
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
@@ -51,10 +41,7 @@ export default function HeroUploader() {
   const [sourceMediaUrl, setSourceMediaUrl] = useState<string>('');
   const [sourceMediaType, setSourceMediaType] = useState<'video' | 'audio'>('video');
   const [sourceVideoKey, setSourceVideoKey] = useState<string>('');
-  // Real media duration in seconds, probed from the file header (never guessed
-  // from file size). Must stay in sync with MAX_SERVERLESS_DURATION_SEC in
-  // src/lib/billing/credits.ts.
-  const MAX_VIDEO_DURATION_SEC = 10800; // 180 minutes (3 hours)
+  const MAX_VIDEO_DURATION_SEC = 10800;
   const [sourceDurationSec, setSourceDurationSec] = useState<number | null>(null);
 
   React.useEffect(() => {
@@ -64,8 +51,7 @@ export default function HeroUploader() {
       setSourceMediaType(selectedFile.type.startsWith('video') ? 'video' : 'audio');
       setSourceVideoKey('');
       setSourceDurationSec(null);
-      // Probe the true duration from the container header so the UI and the
-      // presign gate use the real length, not a size-based guess.
+
       let cancelled = false;
       const probeEl = document.createElement(
         selectedFile.type.startsWith('audio') ? 'audio' : 'video'
@@ -103,7 +89,7 @@ export default function HeroUploader() {
   const [showResults, setShowResults] = useState(false);
   const [viewMode, setViewMode] = useState<'flowzora' | 'naive'>('flowzora');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [requiresTopup, setRequiresTopup] = useState(false);
+  const [, setRequiresTopup] = useState(false);
 
   const [rankedClips, setRankedClips] = useState<CandidateClip[]>([]);
   const [naiveClips, setNaiveClips] = useState<NaiveClip[]>([]);
@@ -115,7 +101,6 @@ export default function HeroUploader() {
     fillersCount: 0,
     dedupedCount: 0,
   });
-  // Transcription backend behind the latest result (cloudflare/groq/openai/mixed).
   const [transcriptionProvider, setTranscriptionProvider] = useState<string>('cloudflare');
 
   const handleRunPipeline = async () => {
@@ -126,7 +111,6 @@ export default function HeroUploader() {
     setStatusMessage('Preparing processing pipeline...');
 
     try {
-      // Check stored user id
       let activeUserId = 'demo-user-1';
       if (typeof window !== 'undefined') {
         const stored = localStorage.getItem('flowzora_user');
@@ -138,9 +122,6 @@ export default function HeroUploader() {
         }
       }
 
-      // -------------------------------------------------------------
-      // CASE: Highlight Extraction Pipeline with R2 Direct Upload
-      // -------------------------------------------------------------
       if (!selectedFile) {
         setErrorMessage('Please select a video or audio file to upload before extracting clips.');
         setIsProcessing(false);
@@ -149,10 +130,9 @@ export default function HeroUploader() {
 
       const fileSizeMB = selectedFile.size / (1024 * 1024);
 
-      // Fail fast on the REAL probed duration (not file size) before uploading.
       if (sourceDurationSec !== null && sourceDurationSec > MAX_VIDEO_DURATION_SEC) {
         setErrorMessage(
-          `Video length (${Math.round(sourceDurationSec / 60)} min) exceeds the ${Math.round(MAX_VIDEO_DURATION_SEC / 60)}-minute processing limit. Longer videos cannot be processed in one run — trim the clip, or upload a shorter section (up to 3 hours).`
+          `Video length (${Math.round(sourceDurationSec / 60)} min) exceeds the ${Math.round(MAX_VIDEO_DURATION_SEC / 60)}-minute processing limit. Trim the clip or upload a shorter section (up to 3 hours).`
         );
         setIsProcessing(false);
         return;
@@ -160,7 +140,6 @@ export default function HeroUploader() {
 
       let uploadedR2FileKey: string | null = null;
 
-      // STEP 1: Direct Cloudflare R2 Upload (bypasses Vercel 4.5MB serverless limit)
       try {
         setStatusMessage(`Preparing cloud storage for ${fileSizeMB.toFixed(1)} MB media...`);
         const presignRes = await fetch('/api/upload/presigned-url', {
@@ -171,7 +150,6 @@ export default function HeroUploader() {
             contentType: selectedFile.type || 'video/mp4',
             fileSize: selectedFile.size,
             userId: activeUserId,
-            // Real probed duration so the presign gate enforces the true length.
             ...(sourceDurationSec !== null
               ? { estimatedDurationSec: Math.round(sourceDurationSec) }
               : {}),
@@ -193,6 +171,7 @@ export default function HeroUploader() {
             xhr.upload.onprogress = (evt) => {
               if (evt.lengthComputable) {
                 const pct = Math.round((evt.loaded / evt.total) * 100);
+                setUploadProgress(pct);
                 setStatusMessage(`Uploading media (${fileSizeMB.toFixed(1)} MB): ${pct}%...`);
               }
             };
@@ -209,9 +188,8 @@ export default function HeroUploader() {
 
           uploadedR2FileKey = presignData.fileKey;
         } else if (fileSizeMB > 4.5) {
-          // File exceeds Vercel 4.5MB limit and R2 is not configured
           setErrorMessage(
-            `File size (${fileSizeMB.toFixed(1)} MB) exceeds Vercel's 4.5 MB serverless limit. To process files over 4.5 MB, please configure Cloudflare R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) in your Vercel project dashboard.`
+            `File size (${fileSizeMB.toFixed(1)} MB) exceeds the 4.5 MB serverless limit. Configure Cloudflare R2 environment variables (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY) to process larger files.`
           );
           setIsProcessing(false);
           return;
@@ -220,31 +198,25 @@ export default function HeroUploader() {
         console.warn('[Upload] Direct R2 upload error:', uploadErr.message);
         if (fileSizeMB > 4.5) {
           setErrorMessage(
-            `Direct upload error: ${uploadErr.message}. For files larger than 4.5 MB, please ensure Cloudflare R2 is configured in Vercel.`
+            `Direct upload error: ${uploadErr.message}. For files larger than 4.5 MB, ensure Cloudflare R2 is configured.`
           );
           setIsProcessing(false);
           return;
         }
       }
 
-      // STEP 2: Highlight Extraction Pipeline
-      // Small files (<=4.5MB, sent inline) run synchronously. Anything uploaded
-      // to R2 goes through the background job queue so multi-hour videos never
-      // hit serverless timeouts — poll until the job completes.
       const isQueuedFlow = Boolean(uploadedR2FileKey);
       if (!isQueuedFlow) {
         setStatusMessage('Transcribing speech with word-level timestamps...');
         setTimeout(() => setStatusMessage('Detecting filler words...'), 350);
         setTimeout(() => setStatusMessage('Snapping windows to semantic sentence boundaries...'), 700);
-        setTimeout(() => setStatusMessage('Evaluating Hook, Coherence, Emotion & Trend via Gemini 2.5 Flash...'), 1100);
+        setTimeout(() => setStatusMessage('Scoring Hook, Coherence, Emotion & Trend via Gemini...'), 1100);
       } else {
         setStatusMessage('Starting background processing job…');
       }
 
       let res: Response;
       if (uploadedR2FileKey) {
-        // Enqueue a background job referencing the R2 object key — zero Vercel
-        // 4.5MB limit issue, no serverless timeout for long videos.
         res = await fetch('/api/pipeline/jobs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -254,14 +226,12 @@ export default function HeroUploader() {
             language,
             scriptPreference,
             userId: activeUserId,
-            // Real probed duration so the enqueue gate enforces the true length.
             ...(sourceDurationSec !== null
               ? { estimatedDurationSec: Math.round(sourceDurationSec) }
               : {}),
           }),
         });
       } else {
-        // File <= 4.5MB can be sent directly via multipart form
         const formData = new FormData();
         formData.append('file', selectedFile);
         formData.append('language', language);
@@ -279,7 +249,7 @@ export default function HeroUploader() {
         json = JSON.parse(resText);
       } catch {
         if (res.status === 413) {
-          setErrorMessage('File size exceeds serverless upload limit (4.5 MB). Please configure Cloudflare R2.');
+          setErrorMessage('File size exceeds serverless upload limit (4.5 MB). Configure Cloudflare R2.');
         } else {
           setErrorMessage(resText.slice(0, 160) || `Server error (${res.status})`);
         }
@@ -296,18 +266,17 @@ export default function HeroUploader() {
         return;
       }
 
-      // Background job path: poll until completed (up to ~90 min for 3h videos).
       if (json.queued && json.jobId) {
         const jobId = json.jobId as string;
         const POLL_INTERVAL_MS = 5000;
-        const MAX_POLLS = 1080; // ~90 minutes
+        const MAX_POLLS = 1080;
         for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
           await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
           let pollRes: Response;
           try {
             pollRes = await fetch(`/api/pipeline/jobs/${encodeURIComponent(jobId)}`);
           } catch {
-            continue; // transient network blip — keep polling
+            continue;
           }
           const pollText = await pollRes.text();
           let pollJson: any = null;
@@ -338,7 +307,7 @@ export default function HeroUploader() {
         }
         if (!json.data) {
           setErrorMessage(
-            `Still processing in the background after ~90 minutes (job ${jobId}). Your upload is saved — please check back and re-run processing later.`
+            `Still processing in the background (job ${jobId}). Your upload is saved — please check back later.`
           );
           setIsProcessing(false);
           return;
@@ -349,8 +318,7 @@ export default function HeroUploader() {
         const d = json.data;
         const sanitizeClips = (clips: CandidateClip[]) =>
           (clips || []).map((c) => {
-            // Safety ceiling matching the pipeline (context-complete clips up to 90s)
-            const dur = Math.min(90, c.duration || (c.endTime - c.startTime));
+            const dur = Math.min(90, c.duration || c.endTime - c.startTime);
             const safeEnd = Number((c.startTime + dur).toFixed(1));
             return {
               ...c,
@@ -398,9 +366,7 @@ export default function HeroUploader() {
         if (c.id === clipId) {
           let newStart = type === 'start' ? Math.max(0, c.startTime + deltaSec) : c.startTime;
           let newEnd = type === 'end' ? c.endTime + deltaSec : c.endTime;
-          // Guard minimum clip length of 3s
           if (newEnd - newStart < 3) return c;
-          // Strict hard ceiling: no clip can be more than 90 seconds long
           if (newEnd - newStart > 90) {
             if (type === 'end') {
               newEnd = newStart + 90;
@@ -427,20 +393,15 @@ export default function HeroUploader() {
     setExportingClipId(clip.id);
     setExportProgress(0);
 
-    // Guard: a clip with no caption data would download with zero subtitles.
-    // Surface it instead of producing a silent-looking file.
     if ((clip.words?.length || 0) === 0 && !(clip.transcriptSnippet || '').trim()) {
       setErrorMessage(
-        'No captions were generated for this clip, so there is nothing to burn into the download. Please re-run "Generate Ranked Highlights" and try again.'
+        'No captions were generated for this clip, so there is nothing to burn into the download. Re-run "Get clips for free" and try again.'
       );
       setExportingClipId(null);
       setExportProgress(null);
       return;
     }
 
-    // 1. High-speed client-side rendering with burned-in animated subtitles for uploaded files
-    // (only where the browser records real MP4 — otherwise fall through to the
-    // server ffmpeg render so the download plays everywhere, not just browsers)
     if ((selectedFile || sourceMediaUrl) && isBrowserMp4RecordingSupported()) {
       try {
         const mediaSource = selectedFile || sourceMediaUrl;
@@ -452,7 +413,7 @@ export default function HeroUploader() {
           words: clip.words || [],
           transcriptSnippet: clip.transcriptSnippet || '',
           scriptPreference,
-          format: '9:16', // Instagram Reels / YouTube Shorts vertical format
+          format: '9:16',
           fitMode: 'fit',
           onProgress: (pct) => setExportProgress(pct),
         });
@@ -471,7 +432,6 @@ export default function HeroUploader() {
       }
     }
 
-    // 2. Server-side export fallback
     try {
       const exportFormat = '9:16';
       const res = await fetch('/api/export/render', {
@@ -511,7 +471,6 @@ export default function HeroUploader() {
           a.click();
           document.body.removeChild(a);
         } else {
-          // Direct GET fallback
           const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=9:16&startTime=${clip.startTime}&endTime=${clip.endTime}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=fit`;
           window.location.href = fallbackUrl;
         }
@@ -527,305 +486,284 @@ export default function HeroUploader() {
   };
 
   return (
-    <div id="app" className="w-full max-w-5xl mx-auto">
-      {/* Main Tool Container */}
-      <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] shadow-[0_0_60px_-15px_rgba(0,0,0,0.8)] p-4 sm:p-6 lg:p-8">
-        {/* Top Controls Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-b border-[#262626] pb-5">
-          {/* Input label (YouTube URL ingest was removed: see git history) */}
-          <div className="flex items-center gap-2 text-white">
-            <Upload className="h-4 w-4" />
-            <span className="text-sm font-semibold">Upload your video or audio</span>
+    <div id="app" className="w-full max-w-4xl mx-auto">
+      {/* Vizard-inspired elevated composer card */}
+      <div className="studio-composer-shadow rounded-[28px] border border-[#141416]/[0.08] bg-white/95 dark:border-white/[0.1] dark:bg-[#13131a]/92 backdrop-blur-md p-4 sm:p-6 transition-colors duration-200">
+        {/* Top Row: Clean Controls */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-4 border-b border-[#141416]/[0.08] dark:border-white/[0.08]">
+          <div className="flex items-center gap-2 text-[#141416] dark:text-white">
+            <Upload className="h-4 w-4 text-[#4822a5] dark:text-[#a78bfa]" />
+            <span className="text-sm font-semibold tracking-[-0.01em]">
+              Upload a podcast or video
+            </span>
           </div>
 
-          {/* Aspect Ratio Selector */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
-            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
-              <label className="text-[11px] font-mono text-[#A1A1A1] shrink-0">LANGUAGE:</label>
-              <div className="relative flex-1">
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
-                  className="w-full appearance-none rounded-md border border-[#262626] bg-[#111111] pl-2.5 pr-7 py-1.5 text-xs text-[#EDEDED] focus:outline-none focus:border-[#555555] transition-colors cursor-pointer min-h-[34px]"
-                  title="Spoken language of your video — matched transcription vocabulary means more accurate subtitles"
-                >
-                  <option value="auto" className="bg-[#111111] text-[#EDEDED]">Auto (Detect)</option>
-                  <option value="english" className="bg-[#111111] text-[#EDEDED]">English</option>
-                  <option value="hinglish" className="bg-[#111111] text-[#EDEDED]">Hinglish</option>
-                  <option value="hindi" className="bg-[#111111] text-[#EDEDED]">Hindi</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A1A1A1]" />
-              </div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="relative">
+              <label htmlFor="language-select" className="sr-only">
+                Source Language
+              </label>
+              <select
+                id="language-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
+                className="w-full appearance-none rounded-full border border-[#141416]/[0.12] bg-[#f4f4f3]/70 pl-3.5 pr-8 py-1.5 text-xs font-medium text-[#141416] hover:border-[#4822a5]/40 focus:border-[#4822a5] focus:outline-none dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-[#f4f4f5] dark:hover:border-[#a78bfa]/50 dark:focus:border-[#a78bfa] transition-colors cursor-pointer min-h-[36px]"
+              >
+                <option value="auto">Language: Auto-detect</option>
+                <option value="english">Language: English</option>
+                <option value="hinglish">Language: Hinglish</option>
+                <option value="hindi">Language: Hindi</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6b6e75] dark:text-[#8b91a1]" />
             </div>
-            <div className="flex items-center gap-1.5 flex-1 sm:flex-initial">
-              <label className="text-[11px] font-mono text-[#A1A1A1] shrink-0">RATIO:</label>
-              <div className="relative flex-1">
-                <select
-                  value={aspectRatio}
-                  onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
-                  className="w-full appearance-none rounded-md border border-[#262626] bg-[#111111] pl-2.5 pr-7 py-1.5 text-xs text-[#EDEDED] focus:outline-none focus:border-[#555555] transition-colors cursor-pointer min-h-[34px]"
-                >
-                  <option value="9:16" className="bg-[#111111] text-[#EDEDED]">9:16 (Reels / TikTok / Shorts)</option>
-                  <option value="1:1" className="bg-[#111111] text-[#EDEDED]">1:1 (Square Post)</option>
-                  <option value="16:9" className="bg-[#111111] text-[#EDEDED]">16:9 (Landscape)</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A1A1A1]" />
-              </div>
+
+            <div className="relative">
+              <label htmlFor="ratio-select" className="sr-only">
+                Aspect Ratio
+              </label>
+              <select
+                id="ratio-select"
+                value={aspectRatio}
+                onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
+                className="w-full appearance-none rounded-full border border-[#141416]/[0.12] bg-[#f4f4f3]/70 pl-3.5 pr-8 py-1.5 text-xs font-medium text-[#141416] hover:border-[#4822a5]/40 focus:border-[#4822a5] focus:outline-none dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-[#f4f4f5] dark:hover:border-[#a78bfa]/50 dark:focus:border-[#a78bfa] transition-colors cursor-pointer min-h-[36px]"
+              >
+                <option value="9:16">9:16 · Reels &amp; Shorts</option>
+                <option value="1:1">1:1 · Square Post</option>
+                <option value="16:9">16:9 · Landscape</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6b6e75] dark:text-[#8b91a1]" />
             </div>
           </div>
         </div>
 
-        {/* Input Body */}
-        <div className="mt-6">
-          <div>
+        {/* Dropzone */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files?.[0]) {
+              setSelectedFile(e.dataTransfer.files[0]);
+            }
+          }}
+          onClick={() => fileInputRef.current?.click()}
+          className={`relative mt-4 rounded-2xl border border-dashed transition-all duration-150 px-5 py-8 sm:py-10 text-center cursor-pointer group ${
+            isDragging
+              ? 'border-[#4822a5] bg-[#f2edff] scale-[1.005] dark:border-[#a78bfa] dark:bg-[#231942]'
+              : selectedFile
+                ? 'border-[#4822a5]/40 bg-[#f9f7ff] dark:border-[#a78bfa]/45 dark:bg-[#1a1628]'
+                : 'border-[#4822a5]/25 bg-[#fbfaff] hover:border-[#4822a5]/50 hover:bg-[#f5f1ff] dark:border-[#a78bfa]/25 dark:bg-[#171722] dark:hover:border-[#a78bfa]/55 dark:hover:bg-[#1e1a2e]'
+          }`}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="video/mp4,video/quicktime,audio/mpeg,audio/wav"
+            onChange={(e) => {
+              if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+            }}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+            aria-label="Choose video or audio file"
+          />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#4822a5]/[0.08] text-[#4822a5] dark:bg-[#7c5cfa]/20 dark:text-[#c4b5fd] group-hover:scale-105 transition-transform pointer-events-none">
+            {selectedFile ? (
+              <CheckCircle2 className="h-5 w-5" />
+            ) : (
+              <Upload className="h-5 w-5" />
+            )}
+          </div>
+          <p className="mt-3.5 text-sm font-medium text-[#141416] dark:text-[#f4f4f5] pointer-events-none">
+            {selectedFile ? (
+              <span>
+                {selectedFile.name}{' '}
+                <span className="font-mono text-xs text-[#6b6e75] dark:text-[#8b91a1] tabular-nums">
+                  ({(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
+                  {sourceDurationSec !== null && (
+                    <> · {(sourceDurationSec / 60).toFixed(1)} min</>
+                  )}
+                  )
+                </span>
+              </span>
+            ) : (
+              <>
+                Drop your video or audio file here, or{' '}
+                <span className="text-[#4822a5] dark:text-[#a78bfa] underline underline-offset-4">
+                  browse files
+                </span>
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-xs text-[#6b6e75] dark:text-[#8b91a1] pointer-events-none">
+            MP4, MOV, MP3, WAV · Up to 3 hours · Direct cloud upload
+          </p>
 
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                if (e.dataTransfer.files?.[0]) {
-                  setSelectedFile(e.dataTransfer.files[0]);
-                }
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`relative rounded-xl border border-dashed transition-all p-5 sm:p-8 text-center cursor-pointer group ${
-                isDragging
-                  ? 'border-white bg-[#111111] scale-[1.01]'
-                  : selectedFile
-                  ? 'border-[#383838] bg-[#0A0A0A]'
-                  : 'border-[#262626] bg-[#050505] hover:border-[#404040] hover:bg-[#080808]'
-              }`}
+          {selectedFile && (
+            <div
+              className="mt-4 flex items-center justify-center gap-2 z-30 relative"
+              onClick={(e) => e.stopPropagation()}
             >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="video/mp4,video/quicktime,audio/mpeg,audio/wav"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
-              />
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#111111] border border-[#262626] text-[#EDEDED] group-hover:scale-105 transition-transform pointer-events-none">
-                <Upload className="h-5 w-5" />
-              </div>
-              <p className="mt-3 text-xs sm:text-sm font-medium text-white pointer-events-none">
-                {selectedFile ? (
-                  <span>
-                    {selectedFile.name}{' '}
-                    <span className="text-xs font-mono text-[#A1A1A1]">
-                      ({(selectedFile.size / (1024 * 1024)).toFixed(1)}&nbsp;MB
-                      {sourceDurationSec !== null && (
-                        <span>
-                          {' • '}
-                          {(sourceDurationSec / 60).toFixed(1)}&nbsp;min
-                        </span>
-                      )}
-                      )
-                    </span>
-                  </span>
-                ) : (
-                  <span>
-                    Drop podcast or video here, or <span className="underline underline-offset-4 text-white">tap to browse</span>
-                  </span>
-                )}
-              </p>
-              <p className="mt-1 text-[11px] sm:text-xs text-[#A1A1A1] pointer-events-none">
-                Cloudflare R2 Direct Uploads • MP4, MOV, MP3, WAV
-              </p>
-
-              {/* If file is selected, show change/remove controls */}
-              {selectedFile && (
-                <div className="mt-4 flex items-center justify-center gap-2 z-30 relative" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="rounded-md border border-[#262626] bg-[#141414] hover:bg-[#202020] px-3 py-1 text-xs font-medium text-[#EDEDED] transition-colors"
-                  >
-                    Change File
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFile(null)}
-                    className="rounded-md border border-[#262626] bg-[#141414] hover:bg-[#202020] p-1 text-[#A1A1A1] hover:text-white transition-colors"
-                    title="Remove file"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-
-              {/* Real-time Upload Progress Bar */}
-              {uploadProgress !== null && (
-                <div className="mt-4 w-full max-w-md mx-auto pointer-events-none">
-                  <div className="flex justify-between text-xs text-[#A1A1A1] mb-1 font-mono">
-                    <span>Streaming to Cloudflare R2…</span>
-                    <span className="font-semibold text-white tabular-nums">{uploadProgress}%</span>
-                  </div>
-                  <div className="w-full bg-[#1A1A1A] rounded-full h-1.5 overflow-hidden">
-                    <div
-                      className="bg-white h-1.5 transition-all duration-150"
-                      style={{ width: `${uploadProgress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-full border border-[#141416]/15 bg-white px-4 py-1.5 text-xs font-medium text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#232330] dark:text-white dark:hover:bg-[#2c2c3c] transition-colors cursor-pointer"
+              >
+                Change file
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedFile(null)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#141416]/15 bg-white text-[#6b6e75] hover:text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#232330] dark:text-[#b4b9c7] dark:hover:text-white dark:hover:bg-[#2c2c3c] transition-colors cursor-pointer"
+                aria-label="Remove selected file"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* Free Beta Notice & Safeguard */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA2B6] px-1">
-          <div className="flex items-center gap-1.5 text-[#10B981]">
-            <Sparkles className="h-4 w-4" />
-            <span>100% Free Public Beta • No Sign-In Required • 10 Clips Per Video</span>
-          </div>
-          <div>AI Subtitles • Scene-Aware 9:16 Reframe</div>
+          {uploadProgress !== null && (
+            <div className="mt-4 w-full max-w-md mx-auto pointer-events-none">
+              <div className="flex justify-between text-xs text-[#3c4659] dark:text-[#b4b9c7] mb-1 font-mono tabular-nums">
+                <span>Uploading…</span>
+                <span className="font-semibold text-[#141416] dark:text-white">{uploadProgress}%</span>
+              </div>
+              <div className="w-full bg-[#4822a5]/10 dark:bg-white/[0.1] rounded-full h-1.5 overflow-hidden">
+                <div
+                  className="bg-[#4822a5] dark:bg-[#7c5cfa] h-1.5 transition-all duration-150 rounded-full"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Error Banner */}
         {errorMessage && (
-          <div className="mt-4 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-4 flex items-start gap-2.5">
-            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5 text-[#EF4444]" />
-            <p className="text-xs font-semibold text-white break-words">{errorMessage}</p>
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-[#b91c1c]/20 bg-[#fef2f2] dark:border-[#ef4444]/30 dark:bg-[#2a1215] p-4 flex items-start gap-2.5"
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#b91c1c] dark:text-[#f87171]" />
+            <p className="text-xs font-medium text-[#7f1d1d] dark:text-[#fecaca] break-words leading-relaxed">
+              {errorMessage}
+            </p>
           </div>
         )}
 
-
-        {/* Action Button & Processing Indicator */}
-        <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          {statusMessage ? (
-            <div className="flex items-center gap-2 text-xs text-[#10B981] animate-pulse">
-              <Sparkles className="h-4 w-4" />
-              <span>{statusMessage}</span>
-            </div>
-          ) : (
-            <div className="text-xs text-[#9AA2B6]">
-              {showResults ? (
-                <span>
-                  Analyzed {stats.words} words across {stats.duration}s • {stats.fillersCount} filler words flagged • {stats.dedupedCount} duplicates pruned
-                  <span
-                    className={`ml-2 inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                      transcriptionProvider === 'cloudflare'
-                        ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
-                        : 'border-[#F59E0B]/30 bg-[#F59E0B]/10 text-[#F59E0B]'
-                    }`}
-                    title={
-                      transcriptionProvider === 'cloudflare'
-                        ? 'Transcribed free with Cloudflare Workers AI Whisper'
-                        : transcriptionProvider === 'mixed'
-                          ? 'Started on Cloudflare Workers AI, finished on the Groq fallback'
-                          : transcriptionProvider === 'openai'
-                            ? 'Transcribed with OpenAI Whisper (paid fallback)'
-                            : 'Transcribed with Groq Whisper (fallback — Cloudflare was unavailable)'
-                    }
-                  >
-                    via {providerLabel(transcriptionProvider)}
-                  </span>
-                </span>
-              ) : (
-                <span>Ready to transcribe and rank with Gemini API</span>
-              )}
-            </div>
-          )}
+        {/* Action Row */}
+        <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-[#6b6e75] dark:text-[#8b91a1] text-center sm:text-left">
+            {statusMessage ? (
+              <span className="inline-flex items-center gap-2 font-medium text-[#4822a5] dark:text-[#a78bfa]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>{statusMessage}</span>
+              </span>
+            ) : showResults ? (
+              <span className="tabular-nums">
+                {stats.words} words · {stats.duration}s · {stats.fillersCount} fillers flagged · {stats.dedupedCount} overlaps removed · via {providerLabel(transcriptionProvider)}
+              </span>
+            ) : (
+              <span>10 ranked clips per video · AI subtitles · Scene-aware 9:16 crop</span>
+            )}
+          </div>
 
           <button
             type="button"
             onClick={handleRunPipeline}
             disabled={isProcessing}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-white text-black hover:bg-[#E5E5E5] px-7 py-2.5 text-xs font-semibold shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:outline-none disabled:opacity-50 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4822a5] hover:bg-[#3a1a87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] px-7 py-3 text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4822a5]/50 dark:focus-visible:ring-[#a78bfa]/60 disabled:opacity-55 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#10B981]" />
-            {isProcessing ? 'Processing Pipeline…' : 'Generate Ranked Highlights'}
+            {isProcessing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Processing…</span>
+              </>
+            ) : (
+              <span>Get clips for free</span>
+            )}
           </button>
         </div>
 
-        {/* Results Area */}
+        {/* Results Workspace */}
         {showResults && (
-          <div className="mt-10 border-t border-[#262626] pt-8">
-            {/* View Mode Toggle: Competitive Wedge Demonstration */}
-            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border border-[#262626] bg-[#050505] p-4">
+          <div className="mt-8 border-t border-[#141416]/[0.08] dark:border-white/[0.08] pt-8">
+            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <span className="text-xs font-mono uppercase tracking-wider text-[#A1A1A1]">
-                  Highlight Extraction Engine
-                </span>
-                <p className="text-xs text-[#707070] mt-0.5">
-                  Compare FLOWZORA's semantic boundary snapping against naive fixed-interval cuts
+                <h2 className="font-display text-lg font-semibold text-[#141416] dark:text-white">
+                  Extracted Highlights
+                </h2>
+                <p className="text-xs text-[#6b6e75] dark:text-[#8b91a1] mt-0.5">
+                  Compare semantic sentence-snapped clips against fixed 60-second timer cuts
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center rounded-lg bg-[#111111] p-1 border border-[#262626] w-full sm:w-auto gap-1">
+              <div className="inline-flex items-center rounded-full bg-[#f4f4f3] dark:bg-[#1b1b26] p-1 border border-[#141416]/[0.08] dark:border-white/[0.09]">
                 <button
                   type="button"
                   onClick={() => setViewMode('flowzora')}
-                  className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-all cursor-pointer min-h-[36px] ${
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                     viewMode === 'flowzora'
-                      ? 'bg-[#222222] text-white shadow-sm border border-[#333333]'
-                      : 'text-[#A1A1A1] hover:text-white'
+                      ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
+                      : 'text-[#3c4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
-                  <span>FLOWZORA (Semantic)</span>
+                  FLOWZORA (Semantic)
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('naive')}
-                  className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium transition-all cursor-pointer min-h-[36px] ${
+                  className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                     viewMode === 'naive'
-                      ? 'bg-[#222222] text-white shadow-sm border border-[#333333]'
-                      : 'text-[#A1A1A1] hover:text-white'
+                      ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
+                      : 'text-[#3c4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
                   }`}
                 >
-                  <SplitSquareVertical className="h-3.5 w-3.5 text-[#EF4444] shrink-0" />
-                  <span>Generic Other Tools</span>
+                  <SplitSquareVertical className="h-3 w-3" />
+                  Fixed 60s cuts
                 </button>
               </div>
             </div>
 
-            {/* VIEW MODE 1: FLOWZORA Ranked Highlights */}
             {viewMode === 'flowzora' && (
               <div>
-                {/* Timeline Waveform Visualization */}
-                <div className="mb-6 rounded-xl border border-[#2B3040] bg-[#0A0B10] p-4">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-xs text-[#9AA2B6] mb-2">
-                    <span className="font-semibold text-white">Full Source Audio ({stats.duration}s)</span>
-                    <span className="text-[#10B981] font-bold">
-                      {rankedClips.length} Quality-Gated Highlights Found
+                {/* Waveform Timeline */}
+                <div className="mb-6 rounded-2xl border border-[#141416]/[0.08] bg-[#f8f7fc] dark:border-white/[0.08] dark:bg-[#181824] p-4">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-xs mb-2.5">
+                    <span className="font-semibold text-[#141416] dark:text-white tabular-nums">
+                      Full Source Audio ({stats.duration}s)
+                    </span>
+                    <span className="font-medium text-[#4822a5] dark:text-[#a78bfa] tabular-nums">
+                      {rankedClips.length} quality-gated highlights
                     </span>
                   </div>
 
-                  {/* Waveform Track */}
-                  <div className="relative h-10 w-full rounded-lg bg-[#141620] overflow-hidden flex items-center px-1">
-                    <div className="flex items-center gap-0.5 w-full h-6 opacity-30">
+                  <div className="relative h-10 w-full rounded-xl bg-white dark:bg-[#101018] border border-[#141416]/[0.06] dark:border-white/[0.08] overflow-hidden flex items-center px-1">
+                    <div className="flex items-center gap-0.5 w-full h-6 opacity-35 dark:opacity-45">
                       {Array.from({ length: 90 }).map((_, i) => (
                         <div
                           key={i}
-                          className="w-1 bg-[#9AA2B6] rounded-full"
+                          className="w-1 bg-[#9b6ef3] rounded-full"
                           style={{ height: `${20 + ((i * 17) % 80)}%` }}
                         />
                       ))}
                     </div>
 
-                    {/* Placed Highlight Slices */}
                     {rankedClips.map((clip, i) => {
-                      const leftPercent = Math.min(90, Math.max(2, (clip.startTime / stats.duration) * 100));
-                      const widthPercent = Math.min(30, Math.max(8, (clip.duration / stats.duration) * 100));
+                      const leftPercent = Math.min(90, Math.max(2, (clip.startTime / Math.max(1, stats.duration)) * 100));
+                      const widthPercent = Math.min(30, Math.max(8, (clip.duration / Math.max(1, stats.duration)) * 100));
                       const colors = [
-                        'bg-[#10B981] border-[#10B981] text-black',
-                        'bg-[#059669] border-[#059669] text-white',
-                        'bg-[#047857] border-[#047857] text-white',
-                        'bg-[#34D399] border-[#34D399] text-black',
+                        'bg-[#4822a5] text-white',
+                        'bg-[#6d44cf] text-white',
+                        'bg-[#8b5cf6] text-white',
+                        'bg-[#a78bfa] text-[#141416]',
                       ];
-                      const color = colors[i % colors.length];
-
                       return (
                         <div
                           key={clip.id}
-                          className={`absolute h-7 rounded border flex items-center justify-center text-[10px] font-black shadow-sm ${color}`}
+                          className={`absolute h-7 rounded-md flex items-center justify-center text-[10px] font-semibold font-mono tabular-nums ${colors[i % colors.length]}`}
                           style={{ left: `${leftPercent}%`, width: `${widthPercent}%` }}
                           title={`Rank #${clip.rank}: ${clip.startTime}s - ${clip.endTime}s (Score: ${clip.score.compositeScore})`}
                         >
@@ -835,108 +773,87 @@ export default function HeroUploader() {
                     })}
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#626B82]">
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#6b6e75] dark:text-[#8b91a1] font-mono tabular-nums">
                     <span>00:00</span>
-                    <span className="hidden sm:inline">Semantic sentence boundary snapping • No mid-sentence cuts</span>
-                    <span className="sm:hidden text-[10px]">Semantic Snapping</span>
+                    <span className="hidden sm:inline font-sans">Snapped to natural sentence boundaries</span>
                     <span>{stats.duration}s</span>
                   </div>
                 </div>
 
-                {/* Ranked Highlights Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+                {/* Ranked Clip Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {rankedClips.map((clip) => (
-                    <div
+                    <article
                       key={clip.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#262626] bg-[#050505] p-4 sm:p-5 hover:border-[#383838] transition-all shadow-md"
+                      className="flex flex-col justify-between rounded-2xl border border-[#141416]/[0.08] bg-[#fbfbfa] dark:border-white/[0.09] dark:bg-[#181822] p-5 transition-colors hover:border-[#4822a5]/30 dark:hover:border-[#a78bfa]/40"
                     >
                       <div>
-                        {/* Header: Rank + Composite Score */}
-                        <div className="flex items-center justify-between mb-3">
-                          <span className="flex items-center gap-1.5 rounded-md bg-[#10B981]/10 border border-[#10B981]/20 px-2.5 py-1 text-xs font-mono font-semibold text-[#10B981]">
-                            <Flame className="h-3.5 w-3.5" />
-                            RANK #{clip.rank}
+                        <div className="flex items-baseline justify-between gap-2 mb-2">
+                          <span className="font-mono text-xs font-semibold text-[#4822a5] dark:text-[#a78bfa] tabular-nums">
+                            Rank #{clip.rank} · {clip.startTime}s–{clip.endTime}s ({clip.duration}s)
                           </span>
-                          <div className="flex items-center gap-1.5 font-mono">
-                            <span className="text-xs text-[#A1A1A1]">SCORE:</span>
-                            <span className="text-base font-bold text-white tabular-nums">
-                              {clip.score.compositeScore}
-                            </span>
-                            <span className="text-[10px] text-[#707070]">/100</span>
+                          <span className="font-mono text-sm font-semibold text-[#141416] dark:text-white tabular-nums">
+                            {clip.score.compositeScore}/100
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 rounded-xl bg-white dark:bg-[#12121a] border border-[#141416]/[0.06] dark:border-white/[0.07] p-3 text-xs font-mono tabular-nums">
+                          <div className="flex justify-between">
+                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Hook</span>
+                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.hookStrength}/10</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Coherence</span>
+                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.standaloneCoherence}/10</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Emotion</span>
+                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.emotionalPayoff}/10</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Trend</span>
+                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.topicTrendAlignment}/10</span>
                           </div>
                         </div>
 
-                        {/* Timing */}
-                        <div className="text-xs text-[#A1A1A1] font-mono mb-2">
-                          <span className="text-[#707070]">TIME:</span> <strong className="text-white tabular-nums">{clip.startTime}s – {clip.endTime}s</strong> ({clip.duration}s)
-                        </div>
-
-                        {/* 4 Dimension Matrix */}
-                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#111111] border border-[#262626] p-2.5 text-xs font-mono">
-                          <div>
-                            <span className="text-[#707070]">Hook:</span>{' '}
-                            <span className="font-semibold text-white tabular-nums">{clip.score.dimensions.hookStrength}/10</span>
-                          </div>
-                          <div>
-                            <span className="text-[#707070]">Coherence:</span>{' '}
-                            <span className="font-semibold text-white tabular-nums">{clip.score.dimensions.standaloneCoherence}/10</span>
-                          </div>
-                          <div>
-                            <span className="text-[#707070]">Emotion:</span>{' '}
-                            <span className="font-semibold text-white tabular-nums">{clip.score.dimensions.emotionalPayoff}/10</span>
-                          </div>
-                          <div>
-                            <span className="text-[#707070]">Trend:</span>{' '}
-                            <span className="font-semibold text-white tabular-nums">{clip.score.dimensions.topicTrendAlignment}/10</span>
-                          </div>
-                        </div>
-
-                        {/* Gemini Transparent Reasoning */}
-                        <div className="mt-3 text-xs italic text-[#A1A1A1] border-l-2 border-[#10B981] pl-2.5 py-0.5">
+                        <p className="mt-3 text-xs italic text-[#4822a5] bg-[#f2edff]/60 dark:text-[#d8b4fe] dark:bg-[#6d28d9]/20 rounded-lg px-3 py-2">
                           “{clip.score.reasoning}”
-                        </div>
+                        </p>
 
-                        {/* Transcript Snippet */}
-                        <p className="mt-3 text-xs text-[#EDEDED] leading-relaxed line-clamp-3 bg-[#111111] border border-[#262626] p-2.5 rounded-lg">
+                        <p className="mt-2.5 text-xs text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed line-clamp-3">
                           “{clip.transcriptSnippet}”
                         </p>
                       </div>
 
-                      {/* Trimmer Controls & Action */}
-                      <div className="mt-5 pt-3 border-t border-[#262626]">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#A1A1A1] mb-3">
-                          <span className="font-mono text-[11px] text-[#707070]">NUDGE:</span>
-                          <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
+                      <div className="mt-4 pt-3 border-t border-[#141416]/[0.08] dark:border-white/[0.08]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
+                          <span className="text-[#6b6e75] dark:text-[#8b91a1]">Trim</span>
+                          <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
                             <button
                               type="button"
                               onClick={() => handleNudge(clip.id, 'start', -1)}
-                              className="rounded-md bg-[#111111] border border-[#262626] px-2 py-1 sm:py-0.5 hover:bg-[#222222] text-[#EDEDED] transition-colors cursor-pointer min-h-[28px]"
-                              title="Start -1s"
+                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
                             >
                               -1s
                             </button>
                             <button
                               type="button"
                               onClick={() => handleNudge(clip.id, 'start', 1)}
-                              className="rounded-md bg-[#111111] border border-[#262626] px-2 py-1 sm:py-0.5 hover:bg-[#222222] text-[#EDEDED] transition-colors cursor-pointer min-h-[28px]"
-                              title="Start +1s"
+                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
                             >
                               +1s
                             </button>
-                            <span className="text-[#383838] hidden xs:inline">|</span>
                             <button
                               type="button"
                               onClick={() => handleNudge(clip.id, 'end', -1)}
-                              className="rounded-md bg-[#111111] border border-[#262626] px-2 py-1 sm:py-0.5 hover:bg-[#222222] text-[#EDEDED] transition-colors cursor-pointer min-h-[28px]"
-                              title="End -1s"
+                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
                             >
                               End -1s
                             </button>
                             <button
                               type="button"
                               onClick={() => handleNudge(clip.id, 'end', 1)}
-                              className="rounded-md bg-[#111111] border border-[#262626] px-2 py-1 sm:py-0.5 hover:bg-[#222222] text-[#EDEDED] transition-colors cursor-pointer min-h-[28px]"
-                              title="End +1s"
+                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
                             >
                               End +1s
                             </button>
@@ -947,60 +864,59 @@ export default function HeroUploader() {
                           <button
                             type="button"
                             onClick={() => setPreviewClip(clip)}
-                            className="flex-1 flex items-center justify-center gap-1.5 rounded-md bg-white py-2 text-xs font-semibold text-black hover:bg-[#E5E5E5] transition-colors shadow-sm cursor-pointer min-h-[38px]"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4822a5] py-2 text-xs font-medium text-white hover:bg-[#3a1a87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] transition-colors cursor-pointer min-h-[38px]"
                           >
-                            <Play className="h-3 w-3 fill-black" />
-                            <span>Preview Studio ({aspectRatio})</span>
+                            <Play className="h-3 w-3 fill-white" />
+                            <span>Preview ({aspectRatio})</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setSocialCopyClip(clip)}
-                            className="flex items-center justify-center gap-1 rounded-md border border-[#262626] bg-[#111111] px-3 py-2 text-xs font-medium text-[#EDEDED] hover:border-[#383838] transition-colors cursor-pointer min-h-[38px]"
-                            title="Generate Social Copy"
+                            className="inline-flex items-center justify-center gap-1 rounded-full border border-[#141416]/[0.14] bg-white px-3.5 py-2 text-xs font-medium text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#22222f] dark:text-white dark:hover:bg-[#2c2c3d] transition-colors cursor-pointer min-h-[38px]"
+                            title="Generate social copy"
                           >
-                            <Sparkles className="h-3.5 w-3.5 text-[#10B981]" />
-                            <span className="hidden xs:inline">Social</span>
+                            <Sparkles className="h-3.5 w-3.5 text-[#4822a5] dark:text-[#a78bfa]" />
+                            <span className="hidden xs:inline">Copy</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleExportClip(clip)}
                             disabled={exportingClipId === clip.id}
-                            className="flex items-center justify-center gap-1.5 rounded-md border border-[#262626] bg-[#111111] px-3 py-2 text-xs font-semibold text-[#EDEDED] hover:border-[#10B981] hover:text-[#10B981] transition-colors min-h-[38px] cursor-pointer disabled:opacity-60"
-                            title="Download 9:16 vertical MP4 (Reels & Shorts with Subtitles)"
+                            className="inline-flex items-center justify-center gap-1 rounded-full border border-[#141416]/[0.14] bg-white px-3.5 py-2 text-xs font-medium text-[#141416] hover:border-[#4822a5] hover:text-[#4822a5] dark:border-white/[0.14] dark:bg-[#22222f] dark:text-white dark:hover:border-[#a78bfa] dark:hover:text-[#c4b5fd] transition-colors min-h-[38px] cursor-pointer disabled:opacity-60"
+                            title="Download 9:16 vertical MP4"
                           >
                             {exportingClipId === clip.id ? (
                               <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
-                                <span className="text-[11px] text-[#10B981] font-mono">
-                                  {exportProgress !== null ? `${exportProgress}%` : 'Exporting...'}
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#4822a5] dark:text-[#a78bfa]" />
+                                <span className="font-mono text-[11px] tabular-nums">
+                                  {exportProgress !== null ? `${exportProgress}%` : '…'}
                                 </span>
                               </>
                             ) : (
                               <>
-                                <Download className="h-3.5 w-3.5 text-[#10B981]" />
-                                <span className="hidden xs:inline">Reels/Shorts</span>
+                                <Download className="h-3.5 w-3.5" />
+                                <span className="hidden xs:inline">Export</span>
                               </>
                             )}
                           </button>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* VIEW MODE 2: Naive Fixed Chunking Comparison */}
             {viewMode === 'naive' && (
-              <div className="rounded-xl border border-[#EF4444]/30 bg-[#050505] p-6">
-                <div className="flex items-start gap-3 mb-6">
-                  <AlertTriangle className="h-5 w-5 text-[#EF4444] shrink-0 mt-0.5" />
+              <div className="rounded-2xl border border-[#b91c1c]/20 bg-[#fef2f2]/60 dark:border-[#ef4444]/30 dark:bg-[#241215] p-6">
+                <div className="flex items-start gap-3 mb-5">
+                  <AlertTriangle className="h-5 w-5 text-[#b91c1c] dark:text-[#f87171] shrink-0 mt-0.5" />
                   <div>
-                    <h3 className="text-base font-semibold text-white">
-                      The Problem with Fixed 60s Chunking (Generic Other Tools)
+                    <h3 className="text-sm font-semibold text-[#141416] dark:text-white">
+                      The problem with fixed 60-second chunking
                     </h3>
-                    <p className="text-xs text-[#A1A1A1] mt-1 leading-relaxed">
-                      Naive tools cut audio at strict 60-second timer intervals (0:00–1:00, 1:00–2:00, etc.) without analyzing sentences or pauses. This chops words in half, leaves thoughts unfinished, and creates awkward clips that require tedious manual re-trimming.
+                    <p className="text-xs text-[#3c4659] dark:text-[#cbd5e1] mt-1 leading-relaxed">
+                      Basic tools slice recordings on strict timer intervals without analyzing sentences or pauses, chopping words in half and leaving thoughts unfinished.
                     </p>
                   </div>
                 </div>
@@ -1009,19 +925,19 @@ export default function HeroUploader() {
                   {naiveClips.map((nc) => (
                     <div
                       key={nc.id}
-                      className="rounded-lg border border-[#EF4444]/20 bg-[#110505] p-3 text-xs opacity-75"
+                      className="rounded-xl border border-[#b91c1c]/15 bg-white dark:border-[#ef4444]/25 dark:bg-[#181014] p-3.5 text-xs"
                     >
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#EF4444] mb-1">
-                        <span>Fixed 60s Chunk</span>
-                        <span>{nc.startTime}s – {nc.endTime}s</span>
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[#b91c1c] dark:text-[#f87171] tabular-nums mb-1.5">
+                        <span>Fixed 60s</span>
+                        <span>{nc.startTime}s–{nc.endTime}s</span>
                       </div>
-                      <p className="text-[#A1A1A1] line-clamp-3 italic">
-                        "{nc.textSnippet}"
+                      <p className="text-[#3c4659] dark:text-[#cbd5e1] line-clamp-3 italic">
+                        “{nc.textSnippet}”
                       </p>
                       {nc.cutMidSentence && (
-                        <div className="mt-2 text-[10px] text-[#EF4444] flex items-center gap-1 font-semibold">
-                          <span>⚠ Chops mid-sentence</span>
-                        </div>
+                        <p className="mt-2 text-[11px] font-medium text-[#b91c1c] dark:text-[#f87171]">
+                          Cuts mid-sentence
+                        </p>
                       )}
                     </div>
                   ))}
@@ -1032,7 +948,6 @@ export default function HeroUploader() {
         )}
       </div>
 
-      {/* Interactive Video & Animated Caption Preview Modal */}
       {previewClip && (
         <ClipVideoPreview
           clip={previewClip}
@@ -1046,7 +961,6 @@ export default function HeroUploader() {
         />
       )}
 
-      {/* Gemini Social Copy Generator Modal */}
       <SocialCopyModal
         isOpen={!!socialCopyClip}
         onClose={() => setSocialCopyClip(null)}

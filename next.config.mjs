@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
   // Keep native binary packages out of the bundle — they are loaded by Node.js at runtime
   serverExternalPackages: ['youtubei.js', '@ffmpeg-installer/ffmpeg', 'fluent-ffmpeg'],
   async headers() {

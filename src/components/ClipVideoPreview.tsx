@@ -906,8 +906,8 @@ export default function ClipVideoPreview({
           <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
         </svg>
       ),
-      activeClass: 'border-[#10B981] bg-[#10B981]/15 text-white ring-1 ring-[#10B981]/60 shadow-[0_0_10px_rgba(16,185,129,0.2)]',
-      hoverClass: 'border-[#2B3040] bg-[#0A0B10] text-[#9AA2B6] hover:border-[#10B981]/50 hover:text-white',
+      activeClass: 'border-[#4822A5] bg-[#F2EDFF] text-[#4822A5] ring-1 ring-[#4822A5]/30 dark:border-[#a78bfa] dark:bg-[#6d28d9]/25 dark:text-[#e9d5ff] dark:ring-[#a78bfa]/30',
+      hoverClass: 'border-[#141416]/[0.08] bg-[#F4F4F3]/70 text-[#3C4659] hover:border-[#4822A5]/40 hover:text-[#141416] dark:border-white/[0.1] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:border-[#a78bfa]/50 dark:hover:text-white',
     },
     {
       id: 'tiktok',
@@ -921,8 +921,8 @@ export default function ClipVideoPreview({
           <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1.04-.1z" />
         </svg>
       ),
-      activeClass: 'border-[#00F2FE] bg-[#00F2FE]/15 text-white ring-1 ring-[#00F2FE]/60 shadow-[0_0_10px_rgba(0,242,254,0.2)]',
-      hoverClass: 'border-[#2B3040] bg-[#0A0B10] text-[#9AA2B6] hover:border-[#00F2FE]/50 hover:text-white',
+      activeClass: 'border-[#4822A5] bg-[#F2EDFF] text-[#4822A5] ring-1 ring-[#4822A5]/30 dark:border-[#a78bfa] dark:bg-[#6d28d9]/25 dark:text-[#e9d5ff] dark:ring-[#a78bfa]/30',
+      hoverClass: 'border-[#141416]/[0.08] bg-[#F4F4F3]/70 text-[#3C4659] hover:border-[#4822A5]/40 hover:text-[#141416] dark:border-white/[0.1] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:border-[#a78bfa]/50 dark:hover:text-white',
     },
     {
       id: 'yt_shorts',
@@ -936,8 +936,8 @@ export default function ClipVideoPreview({
           <path d="M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z" />
         </svg>
       ),
-      activeClass: 'border-[#FF0000] bg-[#FF0000]/15 text-white ring-1 ring-[#FF0000]/60 shadow-[0_0_10px_rgba(255,0,0,0.2)]',
-      hoverClass: 'border-[#2B3040] bg-[#0A0B10] text-[#9AA2B6] hover:border-[#FF0000]/50 hover:text-white',
+      activeClass: 'border-[#4822A5] bg-[#F2EDFF] text-[#4822A5] ring-1 ring-[#4822A5]/30 dark:border-[#a78bfa] dark:bg-[#6d28d9]/25 dark:text-[#e9d5ff] dark:ring-[#a78bfa]/30',
+      hoverClass: 'border-[#141416]/[0.08] bg-[#F4F4F3]/70 text-[#3C4659] hover:border-[#4822A5]/40 hover:text-[#141416] dark:border-white/[0.1] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:border-[#a78bfa]/50 dark:hover:text-white',
     },
     {
       id: 'instagram_feed',
@@ -951,8 +951,8 @@ export default function ClipVideoPreview({
           <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
         </svg>
       ),
-      activeClass: 'border-[#FF5722] bg-[#FF5722]/15 text-white ring-1 ring-[#FF5722]/60 shadow-[0_0_10px_rgba(255,87,34,0.2)]',
-      hoverClass: 'border-[#2B3040] bg-[#0A0B10] text-[#9AA2B6] hover:border-[#FF5722]/50 hover:text-white',
+      activeClass: 'border-[#4822A5] bg-[#F2EDFF] text-[#4822A5] ring-1 ring-[#4822A5]/30 dark:border-[#a78bfa] dark:bg-[#6d28d9]/25 dark:text-[#e9d5ff] dark:ring-[#a78bfa]/30',
+      hoverClass: 'border-[#141416]/[0.08] bg-[#F4F4F3]/70 text-[#3C4659] hover:border-[#4822A5]/40 hover:text-[#141416] dark:border-white/[0.1] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:border-[#a78bfa]/50 dark:hover:text-white',
     },
     {
       id: 'youtube',
@@ -966,8 +966,8 @@ export default function ClipVideoPreview({
           <path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z" />
         </svg>
       ),
-      activeClass: 'border-[#FF0000] bg-[#FF0000]/15 text-white ring-1 ring-[#FF0000]/60 shadow-[0_0_10px_rgba(255,0,0,0.2)]',
-      hoverClass: 'border-[#2B3040] bg-[#0A0B10] text-[#9AA2B6] hover:border-[#FF0000]/50 hover:text-white',
+      activeClass: 'border-[#4822A5] bg-[#F2EDFF] text-[#4822A5] ring-1 ring-[#4822A5]/30 dark:border-[#a78bfa] dark:bg-[#6d28d9]/25 dark:text-[#e9d5ff] dark:ring-[#a78bfa]/30',
+      hoverClass: 'border-[#141416]/[0.08] bg-[#F4F4F3]/70 text-[#3C4659] hover:border-[#4822A5]/40 hover:text-[#141416] dark:border-white/[0.1] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:border-[#a78bfa]/50 dark:hover:text-white',
     },
   ];
 
@@ -1077,12 +1077,12 @@ export default function ClipVideoPreview({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4">
-        <div className="relative w-fit max-w-[96vw] md:max-w-3xl max-h-[min(94vh,700px)] rounded-2xl border border-[#2B3040] bg-[#12141F] p-3.5 sm:p-5 shadow-2xl flex flex-col md:flex-row items-center md:items-stretch gap-4 sm:gap-6 overflow-y-auto md:overflow-hidden mx-auto">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#141416]/55 dark:bg-black/80 backdrop-blur-md p-2 sm:p-4">
+        <div className="relative w-fit max-w-[96vw] md:max-w-3xl max-h-[min(94vh,720px)] rounded-[28px] border border-[#141416]/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#13131a] p-4 sm:p-6 shadow-[0_32px_80px_-24px_rgba(20,20,22,0.3)] dark:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.85)] flex flex-col md:flex-row items-center md:items-stretch gap-5 sm:gap-6 overflow-y-auto md:overflow-hidden mx-auto">
           {/* Close button */}
           <button
             onClick={onClose}
-            className="absolute top-2.5 right-2.5 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-[#1E2230]/90 text-[#9AA2B6] hover:text-white transition-colors cursor-pointer"
+            className="absolute top-3.5 right-3.5 z-30 flex h-8 w-8 items-center justify-center rounded-full border border-[#141416]/[0.08] dark:border-white/[0.1] bg-[#F4F4F3] dark:bg-[#1b1b26] text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white hover:bg-[#EAEAE7] dark:hover:bg-[#252536] transition-colors cursor-pointer"
             aria-label="Close preview"
           >
             ✕
@@ -1091,46 +1091,46 @@ export default function ClipVideoPreview({
           {/* Left Column: Viewport & View Mode Controls */}
           <div className="flex flex-col items-center justify-center shrink-0 min-w-0 h-full py-0">
             {/* View Mode Toggle: Target 9:16 Canvas vs Full Video (Widescreen) */}
-            <div className="flex items-center gap-1 p-1 bg-[#0A0B10] rounded-xl border border-[#2B3040] mb-2 w-full max-w-[min(94vw,520px)] select-none">
+            <div className="flex items-center gap-1 p-1 bg-[#F4F4F3] dark:bg-[#1b1b26] rounded-full border border-[#141416]/[0.08] dark:border-white/[0.09] mb-2.5 w-full max-w-[min(94vw,520px)] select-none">
               <button
                 type="button"
                 onClick={() => setPreviewMode('canvas')}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   previewMode === 'canvas'
-                    ? 'bg-[#10B981] text-black shadow-md'
-                    : 'text-[#9AA2B6] hover:text-white hover:bg-white/5'
+                    ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                    : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                 }`}
               >
                 <ScanFace className="h-3.5 w-3.5" />
-                <span>{activePlatform.ratioLabel} Canvas (Default)</span>
+                <span>{activePlatform.ratioLabel} Canvas</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPreviewMode('full')}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   previewMode === 'full'
-                    ? 'bg-[#10B981] text-black shadow-md'
-                    : 'text-[#9AA2B6] hover:text-white hover:bg-white/5'
+                    ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                    : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                 }`}
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                <span>Full Video (Widescreen)</span>
+                <span>Full Video (16:9)</span>
               </button>
             </div>
 
             <div
-              className={`relative transition-all duration-300 rounded-2xl overflow-hidden border-2 border-[#2B3040] bg-black shadow-2xl mx-auto select-none ${aspectRatioClass}`}
+              className={`relative transition-all duration-300 rounded-2xl overflow-hidden border border-[#141416]/10 dark:border-white/[0.1] bg-black shadow-xl mx-auto select-none ${aspectRatioClass}`}
             >
               {/* Top overlay metadata badge */}
               <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between pointer-events-none">
-                <span className="rounded-md bg-black/75 backdrop-blur-sm px-2 py-0.5 text-[9px] sm:text-[10px] font-black text-[#10B981] border border-white/10">
-                  RANK #{clip.rank} • {clip.score.compositeScore}/100
+                <span className="rounded-md bg-black/75 backdrop-blur-sm px-2 py-0.5 text-[10px] font-mono font-semibold text-white border border-white/10 tabular-nums">
+                  #{clip.rank} · {clip.score.compositeScore}/100
                 </span>
 
                 {/* Dynamic Scene-Aware Status Badge */}
-                <div className="flex items-center gap-1 rounded-md bg-[#10B981]/90 backdrop-blur-sm px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-black shadow">
+                <div className="flex items-center gap-1 rounded-md bg-[#4822A5]/90 backdrop-blur-sm px-2 py-0.5 text-[10px] font-semibold text-white shadow">
                   <ScanFace className="h-3 w-3" />
-                  <span>{previewMode === 'full' ? 'Full Video (16:9)' : `${activePlatform.ratioLabel} • ${framingMode === 'fit' ? 'Full Video' : 'Crop'}`}</span>
+                  <span>{previewMode === 'full' ? '16:9' : `${activePlatform.ratioLabel} · ${framingMode === 'fit' ? 'Fit' : 'Crop'}`}</span>
                 </div>
               </div>
 
@@ -1285,27 +1285,19 @@ export default function ClipVideoPreview({
             </div>
 
             {/* Master Timeline Scrubber & Player Controls Deck Directly Below Video Frame */}
-            <div className="w-full max-w-[min(94vw,520px)] mt-2.5 bg-[#0A0B10] p-2.5 sm:p-3 rounded-2xl border border-[#2B3040] shadow-xl select-none">
+            <div className="w-full max-w-[min(94vw,520px)] mt-2.5 bg-[#F4F4F3] dark:bg-[#1b1b26] p-3 rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] select-none">
               {/* Header: Current time / Duration & State */}
               <div className="flex items-center justify-between text-xs font-mono mb-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[#10B981] font-bold tabular-nums text-xs sm:text-sm">
+                  <span className="text-[#4822A5] dark:text-[#a78bfa] font-semibold tabular-nums text-xs sm:text-sm">
                     {formatTime(effectiveCurrentTime)}
                   </span>
-                  <span className="text-[#626B82]">/</span>
-                  <span className="text-[#9AA2B6] tabular-nums text-xs sm:text-sm">
+                  <span className="text-[#626B82] dark:text-[#8b91a1]">/</span>
+                  <span className="text-[#3C4659] dark:text-[#e4e6ed] tabular-nums text-xs sm:text-sm">
                     {formatTime(clipDuration)}
                   </span>
                 </div>
-                <span
-                  className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full ${
-                    isScrubbing
-                      ? 'bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40'
-                      : isPlaying
-                      ? 'bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/40'
-                      : 'bg-[#1E2230] text-[#9AA2B6] border border-white/10'
-                  }`}
-                >
+                <span className="text-[11px] font-mono text-[#626B82] dark:text-[#8b91a1]">
                   {isScrubbing ? 'Seeking...' : isPlaying ? 'Playing' : 'Paused'}
                 </span>
               </div>
@@ -1334,9 +1326,9 @@ export default function ClipVideoPreview({
                     const val = parseFloat((e.target as HTMLInputElement).value);
                     handleSeekCommit(val);
                   }}
-                  className="w-full h-2.5 rounded-full appearance-none cursor-pointer bg-[#1E2230] touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/60 shadow-inner transition-all [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[#10B981] [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[#10B981] [&::-moz-range-thumb]:shadow-lg [&::-moz-range-thumb]:cursor-grab [&::-moz-range-track]:bg-transparent"
+                  className="w-full h-2 rounded-full appearance-none cursor-pointer bg-[#DCDCE0] dark:bg-[#2e2e3d] touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4822A5]/40 dark:focus-visible:ring-[#a78bfa]/40 transition-all [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[#4822A5] dark:[&::-webkit-slider-thumb]:border-[#7c5cfa] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[#4822A5] dark:[&::-moz-range-thumb]:border-[#7c5cfa] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab [&::-moz-range-track]:bg-transparent"
                   style={{
-                    background: `linear-gradient(to right, #10B981 0%, #34D399 ${progressPercent}%, #1E2230 ${progressPercent}%, #1E2230 100%)`,
+                    background: `linear-gradient(to right, var(--scrubber-fill-start, #4822A5) 0%, #8B5CF6 ${progressPercent}%, var(--scrubber-track, #DCDCE0) ${progressPercent}%, var(--scrubber-track, #DCDCE0) 100%)`,
                   }}
                   title="Slide to seek through clip"
                   aria-label="Seek through clip"
@@ -1344,20 +1336,20 @@ export default function ClipVideoPreview({
               </div>
 
               {/* Playback action buttons */}
-              <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-[#1E2230]">
+              <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#141416]/[0.08] dark:border-white/[0.09]">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleRestart}
-                    className="rounded-xl bg-[#161822] hover:bg-[#1E2230] p-2 text-[#9AA2B6] hover:text-white transition-colors cursor-pointer"
+                    className="rounded-full bg-white dark:bg-[#232332] border border-[#141416]/[0.08] dark:border-white/[0.1] hover:bg-[#EAEAE7] dark:hover:bg-[#2d2d40] p-2 text-[#3C4659] dark:text-[#e4e6ed] hover:text-[#141416] dark:hover:text-white transition-colors cursor-pointer"
                     title="Restart Clip"
                   >
-                    <RotateCcw className="h-4 w-4" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleJump(-5)}
-                    className="flex items-center gap-0.5 rounded-xl bg-[#161822] hover:bg-[#1E2230] px-2 py-1 text-xs font-mono font-bold text-[#9AA2B6] hover:text-white transition-colors cursor-pointer"
+                    className="flex items-center gap-0.5 rounded-full bg-white dark:bg-[#232332] border border-[#141416]/[0.08] dark:border-white/[0.1] hover:bg-[#EAEAE7] dark:hover:bg-[#2d2d40] px-2.5 py-1.5 text-xs font-mono font-semibold text-[#3C4659] dark:text-[#e4e6ed] hover:text-[#141416] dark:hover:text-white transition-colors cursor-pointer tabular-nums"
                     title="Rewind 5s"
                   >
                     -5s
@@ -1368,10 +1360,10 @@ export default function ClipVideoPreview({
                   <button
                     type="button"
                     onClick={togglePlay}
-                    className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-[#10B981] text-black hover:bg-[#059669] shadow-lg shadow-[#10B981]/25 transition-transform active:scale-95 cursor-pointer font-bold"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-[#4822A5] dark:bg-[#6d4aff] text-white hover:bg-[#3A1A87] dark:hover:bg-[#7c5cfa] shadow-md transition-transform active:scale-95 cursor-pointer"
                     title={isPlaying ? 'Pause' : 'Play'}
                   >
-                    {isPlaying ? <Pause className="h-5 w-5 fill-black" /> : <Play className="h-5 w-5 ml-0.5 fill-black" />}
+                    {isPlaying ? <Pause className="h-4 w-4 fill-white" /> : <Play className="h-4 w-4 ml-0.5 fill-white" />}
                   </button>
                 </div>
 
@@ -1379,7 +1371,7 @@ export default function ClipVideoPreview({
                   <button
                     type="button"
                     onClick={() => handleJump(5)}
-                    className="flex items-center gap-0.5 rounded-xl bg-[#161822] hover:bg-[#1E2230] px-2 py-1 text-xs font-mono font-bold text-[#9AA2B6] hover:text-white transition-colors cursor-pointer"
+                    className="flex items-center gap-0.5 rounded-full bg-white dark:bg-[#232332] border border-[#141416]/[0.08] dark:border-white/[0.1] hover:bg-[#EAEAE7] dark:hover:bg-[#2d2d40] px-2.5 py-1.5 text-xs font-mono font-semibold text-[#3C4659] dark:text-[#e4e6ed] hover:text-[#141416] dark:hover:text-white transition-colors cursor-pointer tabular-nums"
                     title="Forward 5s"
                   >
                     +5s
@@ -1387,13 +1379,13 @@ export default function ClipVideoPreview({
                   <button
                     type="button"
                     onClick={toggleMute}
-                    className="rounded-xl bg-[#161822] hover:bg-[#1E2230] p-2 text-[#9AA2B6] hover:text-white transition-colors cursor-pointer"
+                    className="rounded-full bg-white dark:bg-[#232332] border border-[#141416]/[0.08] dark:border-white/[0.1] hover:bg-[#EAEAE7] dark:hover:bg-[#2d2d40] p-2 text-[#3C4659] dark:text-[#e4e6ed] hover:text-[#141416] dark:hover:text-white transition-colors cursor-pointer"
                     title={isMuted ? 'Unmute' : 'Mute'}
                   >
                     {isMuted ? (
-                      <VolumeX className="h-4 w-4 text-[#EF4444]" />
+                      <VolumeX className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
                     ) : (
-                      <Volume2 className="h-4 w-4 text-[#10B981]" />
+                      <Volume2 className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa]" />
                     )}
                   </button>
                 </div>
@@ -1402,48 +1394,46 @@ export default function ClipVideoPreview({
           </div>
 
           {/* Right Column: Controls & Actions */}
-          <div className="w-full md:w-[320px] lg:w-[340px] shrink-0 flex flex-col justify-between overflow-y-auto max-h-[min(88vh,640px)] pr-1 gap-2.5">
+          <div className="w-full md:w-[320px] lg:w-[340px] shrink-0 flex flex-col justify-between overflow-y-auto max-h-[min(88vh,650px)] pr-1 gap-3">
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white mb-0.5 font-[var(--font-outfit)] leading-tight">
+              <h3 className="text-base font-bold text-[#141416] dark:text-white mb-0.5 tracking-tight leading-tight">
                 Interactive Clip Studio
               </h3>
-              <p className="text-[11px] text-[#9AA2B6]">
-                Preview word-level captions, canvas ratio, &amp; export.
+              <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7]">
+                Preview captions, choose aspect ratio, and export.
               </p>
 
               {/* Aspect Ratio Section */}
-              <div className="mt-3">
+              <div className="mt-3.5">
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[11px] font-semibold text-[#EDEDED] block">
-                    Aspect Ratio:
+                  <label className="text-xs font-semibold text-[#141416] dark:text-white block">
+                    Aspect ratio
                   </label>
-                  <span className="text-[10px] font-mono text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded border border-[#10B981]/25 font-semibold">
-                    {activePlatform.ratioLabel} • {activePlatform.resolution}
+                  <span className="text-[11px] font-mono text-[#4822A5] dark:text-[#a78bfa] font-medium tabular-nums">
+                    {activePlatform.ratioLabel} · {activePlatform.resolution}
                   </span>
                 </div>
 
                 {/* Short-Form Vertical (9:16) — Instagram Reel, TikTok, YouTube Shorts */}
                 <div className="space-y-1">
-                  <div className="text-[9px] font-mono text-[#A1A1A1] flex items-center justify-between px-0.5">
+                  <div className="text-[10px] font-mono text-[#626B82] dark:text-[#8b91a1] flex items-center justify-between px-0.5">
                     <span>Vertical Shorts (9:16)</span>
-                    <span className="text-[#10B981] text-[9px] font-sans">1080×1920</span>
+                    <span className="tabular-nums">1080×1920</span>
                   </div>
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {PLATFORMS.slice(0, 3).map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
-                        className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border py-1.5 px-1 text-center transition-all cursor-pointer min-h-[50px] ${
+                        className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border py-2 px-1 text-center transition-all cursor-pointer min-h-[54px] ${
                           platform === p.id ? p.activeClass : p.hoverClass
                         }`}
                         title={`${p.label} — Aspect Ratio ${p.ratio} (${p.resolution})`}
                       >
                         {p.icon}
-                        <span className="text-[10px] font-bold leading-tight line-clamp-1">{p.label}</span>
-                        <span className={`text-[8px] font-mono font-semibold px-1 py-0.2 rounded ${
-                          platform === p.id ? 'bg-white/20 text-white' : 'bg-[#1E2230] text-[#A1A1A1]'
-                        }`}>
+                        <span className="text-[10px] font-semibold leading-tight line-clamp-1">{p.label}</span>
+                        <span className="text-[9px] font-mono opacity-75 tabular-nums">
                           {p.ratio}
                         </span>
                       </button>
@@ -1452,30 +1442,28 @@ export default function ClipVideoPreview({
                 </div>
 
                 {/* Other Aspect Ratios (1:1 & 16:9) */}
-                <div className="mt-2 space-y-1">
-                  <div className="text-[9px] font-mono text-[#626B82] px-0.5">
-                    Other Aspect Ratios
+                <div className="mt-2.5 space-y-1">
+                  <div className="text-[10px] font-mono text-[#626B82] dark:text-[#8b91a1] px-0.5">
+                    Other formats
                   </div>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {PLATFORMS.slice(3, 5).map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
-                        className={`flex items-center justify-between gap-1 rounded-lg border py-1 px-2 text-[10px] font-semibold transition-all cursor-pointer min-h-[34px] ${
+                        className={`flex items-center justify-between gap-1 rounded-xl border py-1.5 px-2.5 text-[10px] font-semibold transition-all cursor-pointer min-h-[36px] ${
                           platform === p.id ? p.activeClass : p.hoverClass
                         }`}
                         title={`${p.label} — Aspect Ratio ${p.ratio} (${p.resolution})`}
                       >
-                        <div className="flex items-center gap-1 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           {p.icon}
                           <div className="text-left truncate">
-                            <span className="leading-tight font-bold block truncate text-[10px]">{p.label}</span>
+                            <span className="leading-tight font-semibold block truncate text-[10px]">{p.label}</span>
                           </div>
                         </div>
-                        <span className={`shrink-0 text-[8px] font-mono font-semibold px-1 py-0.2 rounded ${
-                          platform === p.id ? 'bg-white/20 text-white' : 'bg-[#1E2230] text-[#A1A1A1]'
-                        }`}>
+                        <span className="shrink-0 text-[9px] font-mono opacity-75 tabular-nums">
                           {p.ratio}
                         </span>
                       </button>
@@ -1484,58 +1472,58 @@ export default function ClipVideoPreview({
                 </div>
 
                 {/* Framing Style Toggle (Full Video vs Crop) */}
-                <div className="mt-2 flex items-center justify-between text-[10px] font-medium bg-[#0A0B10] p-1 rounded-lg border border-[#2B3040]">
-                  <span className="text-[#A1A1A1] pl-1 font-mono">Framing:</span>
+                <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium bg-[#F4F4F3] dark:bg-[#1b1b26] p-1 rounded-full border border-[#141416]/[0.08] dark:border-white/[0.09]">
+                  <span className="text-[#626B82] dark:text-[#8b91a1] pl-2.5 font-mono text-[10px]">Framing</span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setFramingMode('fit')}
-                      className={`px-2 py-0.5 rounded text-[9px] font-bold transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         framingMode === 'fit'
-                          ? 'bg-[#10B981] text-black shadow'
-                          : 'text-[#9AA2B6] hover:text-white'
+                          ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                          : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                       }`}
                       title="Show complete full video without cropping"
                     >
-                      Full Video (Fit)
+                      Fit video
                     </button>
                     <button
                       type="button"
                       onClick={() => setFramingMode('crop')}
-                      className={`px-2 py-0.5 rounded text-[9px] font-bold transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         framingMode === 'crop'
-                          ? 'bg-[#10B981] text-black shadow'
-                          : 'text-[#9AA2B6] hover:text-white'
+                          ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                          : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                       }`}
                       title="Crop sides to fill 9:16 vertical canvas"
                     >
-                      Crop to Fill
+                      Crop to fill
                     </button>
                   </div>
                 </div>
               </div>
 
               {/* Caption Script Toggle */}
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-semibold text-[#EDEDED] block">
-                    Caption Script:
+              <div className="mt-3.5">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-[#141416] dark:text-white block">
+                    Caption script
                   </label>
-                  <span className="text-[9px] font-mono text-[#10B981] bg-[#10B981]/10 px-1.5 py-0.2 rounded border border-[#10B981]/25 font-semibold">
-                    {scriptPreference === 'devanagari' ? 'देवनागरी' : scriptPreference === 'english' ? 'English' : 'Romanized Hindi'}
+                  <span className="text-[10px] font-mono text-[#4822A5] dark:text-[#a78bfa] font-medium">
+                    {scriptPreference === 'devanagari' ? 'देवनागरी' : scriptPreference === 'english' ? 'English' : 'Romanized'}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#0A0B10] p-0.5 border border-[#2B3040]">
+                <div className="grid grid-cols-3 gap-1 rounded-full bg-[#F4F4F3] dark:bg-[#1b1b26] p-1 border border-[#141416]/[0.08] dark:border-white/[0.09]">
                   <button
                     type="button"
                     onClick={() => {
                       setScriptPreference('english');
                       if (onScriptChange) onScriptChange('english');
                     }}
-                    className={`rounded py-1 px-1.5 text-[10px] font-bold transition-all text-center cursor-pointer ${
+                    className={`rounded-full py-1 px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer whitespace-nowrap ${
                       scriptPreference === 'english'
-                        ? 'bg-[#10B981] text-black font-bold shadow'
-                        : 'text-[#9AA2B6] hover:text-white'
+                        ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                        : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                     }`}
                   >
                     English
@@ -1546,13 +1534,13 @@ export default function ClipVideoPreview({
                       setScriptPreference('romanized');
                       if (onScriptChange) onScriptChange('romanized');
                     }}
-                    className={`rounded py-1 px-1.5 text-[10px] font-bold transition-all text-center cursor-pointer ${
+                    className={`rounded-full py-1 px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer whitespace-nowrap ${
                       scriptPreference === 'romanized'
-                        ? 'bg-[#10B981] text-black font-bold shadow'
-                        : 'text-[#9AA2B6] hover:text-white'
+                        ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                        : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                     }`}
                   >
-                    Romanized Hindi
+                    Romanized
                   </button>
                   <button
                     type="button"
@@ -1560,10 +1548,10 @@ export default function ClipVideoPreview({
                       setScriptPreference('devanagari');
                       if (onScriptChange) onScriptChange('devanagari');
                     }}
-                    className={`rounded py-1 px-1.5 text-[10px] font-bold transition-all text-center cursor-pointer ${
+                    className={`rounded-full py-1 px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer font-[var(--font-devanagari)] whitespace-nowrap ${
                       scriptPreference === 'devanagari'
-                        ? 'bg-[#10B981] text-black font-bold shadow font-["Noto_Sans_Devanagari"]'
-                        : 'text-[#9AA2B6] hover:text-white font-["Noto_Sans_Devanagari"]'
+                        ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
+                        : 'text-[#3C4659] dark:text-[#b4b9c7] hover:text-[#141416] dark:hover:text-white'
                     }`}
                   >
                     देवनागरी
@@ -1572,53 +1560,53 @@ export default function ClipVideoPreview({
               </div>
 
               {/* Gemini Score Reasoning */}
-              <div className="mt-2.5 rounded-lg border border-[#2B3040] bg-[#0A0B10] p-2">
-                <div className="flex items-center justify-between text-[11px] mb-0.5">
-                  <span className="font-bold text-[#10B981]">Virality Score</span>
-                  <span className="font-extrabold text-white">{clip.score.compositeScore}/100</span>
+              <div className="mt-3 rounded-2xl border border-[#4822A5]/15 dark:border-[#a78bfa]/25 bg-[#F2EDFF]/60 dark:bg-[#6d28d9]/15 p-3">
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <span className="font-semibold text-[#4822A5] dark:text-[#a78bfa]">Highlight score</span>
+                  <span className="font-mono font-bold text-[#141416] dark:text-white tabular-nums">{clip.score.compositeScore}/100</span>
                 </div>
-                <p className="text-[10px] italic text-[#9AA2B6] border-l border-[#10B981] pl-1.5 line-clamp-2">
-                  "{clip.score.reasoning}"
+                <p className="text-[11px] italic text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed line-clamp-2">
+                  &ldquo;{clip.score.reasoning}&rdquo;
                 </p>
               </div>
             </div>
 
             {/* Bottom Actions: Export */}
-            <div className="mt-2 pt-2 border-t border-[#242938]">
+            <div className="mt-2 pt-3 border-t border-[#141416]/[0.08] dark:border-white/[0.09]">
               {exportError && (
-                <p className="mb-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-white">
+                <p className="mb-2 rounded-xl border border-red-200 dark:border-[#ef4444]/30 bg-red-50 dark:bg-[#2a1215] px-2.5 py-2 text-[11px] font-medium text-red-700 dark:text-[#fecaca]">
                   {exportError}
                 </p>
               )}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <button
                   onClick={handleExportDownload}
                   disabled={isExporting}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-[#10B981] py-2 text-xs font-bold text-black hover:bg-[#059669] shadow-md transition-colors disabled:opacity-50 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1.5 rounded-full bg-[#4822A5] dark:bg-[#6d4aff] hover:bg-[#3A1A87] dark:hover:bg-[#7c5cfa] py-2.5 text-xs font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {isExporting ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span className="font-mono">
+                      <span className="font-mono tabular-nums">
                         {exportProgress !== null
-                          ? `Rendering ${activePlatform.ratioLabel} with Subtitles (${exportProgress}%)...`
-                          : 'Rendering & Downloading MP4...'}
+                          ? `Rendering ${activePlatform.ratioLabel} (${exportProgress}%)...`
+                          : 'Rendering MP4...'}
                       </span>
                     </>
                   ) : (
                     <>
-                      <Download className="h-3.5 w-3.5 text-black" />
-                      <span>Download for {activePlatform.label} ({activePlatform.ratioLabel})</span>
+                      <Download className="h-3.5 w-3.5 text-white" />
+                      <span>Download {activePlatform.ratioLabel} MP4</span>
                     </>
                   )}
                 </button>
 
                 <button
                   onClick={() => setSocialCopyOpen(true)}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-[#2B3040] bg-[#0A0B10] py-1.5 text-[11px] font-bold text-[#10B981] hover:border-[#10B981] transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-1.5 rounded-full border border-[#141416]/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#1b1b26] py-2 text-xs font-semibold text-[#141416] dark:text-white hover:bg-[#F4F4F3] dark:hover:bg-[#252536] transition-colors cursor-pointer"
                 >
-                  <Share2 className="h-3 w-3 text-[#10B981]" />
-                  <span>Generate Viral Social Copy</span>
+                  <Share2 className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa]" />
+                  <span>Generate social copy</span>
                 </button>
               </div>
             </div>

@@ -2,219 +2,181 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Sparkles, Zap, LogOut, Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
+import ThemeToggle from '@/components/ThemeToggle';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState<{
-    id: string;
-    email: string;
-    creditsRemaining: number;
-    plan: string;
-  } | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
 
-  const fetchUserCredits = async () => {
+  const loadUser = () => {
+    if (typeof window === 'undefined') return;
     try {
-      let storedUser = null;
-      if (typeof window !== 'undefined') {
-        const raw = localStorage.getItem('flowzora_user');
-        if (raw) storedUser = JSON.parse(raw);
-      }
-
-      const userId = storedUser?.id || 'demo-user-1';
-      const res = await fetch(`/api/billing/credits?userId=${userId}`);
-      const json = await res.json();
-
-      if (json.success && json.user) {
-        setUser(json.user);
-      } else if (storedUser) {
-        setUser(storedUser);
+      const raw = localStorage.getItem('flowzora_user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setUserEmail(parsed?.email || '');
       } else {
-        // Default free tier preview
-        setUser({
-          id: 'demo-user-1',
-          email: '',
-          creditsRemaining: 2,
-          plan: 'free',
-        });
+        setUserEmail('');
       }
-    } catch (err) {
-      console.error('Failed to load user status:', err);
+    } catch {
+      setUserEmail('');
     }
   };
 
   useEffect(() => {
-    fetchUserCredits();
-
-    const handleAuthChange = () => {
-      fetchUserCredits();
+    loadUser();
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('flowzora_auth_changed', loadUser);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('flowzora_auth_changed', loadUser);
     };
-
-    window.addEventListener('flowzora_auth_changed', handleAuthChange);
-    return () => window.removeEventListener('flowzora_auth_changed', handleAuthChange);
   }, []);
 
   const handleSignOut = () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('flowzora_user');
-      setUser({
-        id: 'demo-user-1',
-        email: '',
-        creditsRemaining: 2,
-        plan: 'free',
-      });
+      setUserEmail('');
       window.dispatchEvent(new Event('flowzora_auth_changed'));
     }
   };
 
   return (
-    <>
-      <header className="sticky top-0 z-40 border-b border-[#262626] bg-[#000000]/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-black border border-[#262626] transition-transform group-hover:scale-105 shadow-sm overflow-hidden p-1">
-              <svg viewBox="0 0 512 512" fill="none" className="h-full w-full">
-                <path d="M 116 148 L 246 256 L 116 364 Z" stroke="#FFFFFF" strokeWidth="48" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-                <path d="M 276 148 L 406 256 L 276 364 Z" stroke="#FFFFFF" strokeWidth="48" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-              </svg>
-            </div>
-            <div className="flex items-center">
-              <span className="font-semibold text-base tracking-tight text-white font-sans">
-                flowzoraclips
-              </span>
-            </div>
+    <header
+      className={`sticky top-0 z-40 transition-colors duration-200 ${
+        scrolled
+          ? 'border-b border-[#141416]/[0.08] bg-[#f4f4f3]/88 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0b0b10]/85'
+          : 'border-b border-transparent bg-transparent'
+      }`}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6">
+        {/* Zone 1: Single-line Brand Wordmark */}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 text-[#141416] dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4822a5]/40 dark:focus-visible:ring-[#a78bfa]/50 rounded-md"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#4822a5] dark:bg-[#6d4aff] text-white"
+          >
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+              <path
+                d="M5 6.5L11.5 12L5 17.5V6.5Z"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M12.5 6.5L19 12L12.5 17.5V6.5Z"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span className="font-display text-[17px] font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
+            flowzoraclips
+          </span>
+        </Link>
+
+        {/* Zone 2: 5 concise single-line text links */}
+        <nav
+          aria-label="Primary"
+          className="hidden md:flex items-center gap-7 text-[14px] font-medium text-[#3c4659] dark:text-[#b4b9c7]"
+        >
+          <Link
+            href="/#showcase"
+            className="whitespace-nowrap shrink-0 hover:text-[#141416] dark:hover:text-white transition-colors"
+          >
+            Showcase
+          </Link>
+          <Link
+            href="/#how-it-works"
+            className="whitespace-nowrap shrink-0 hover:text-[#141416] dark:hover:text-white transition-colors"
+          >
+            How It Works
+          </Link>
+          <Link
+            href="/#scoring"
+            className="whitespace-nowrap shrink-0 hover:text-[#141416] dark:hover:text-white transition-colors"
+          >
+            Scoring
+          </Link>
+          <Link
+            href="/about"
+            className="whitespace-nowrap shrink-0 hover:text-[#141416] dark:hover:text-white transition-colors"
+          >
+            About
+          </Link>
+          <Link
+            href="/#faq"
+            className="whitespace-nowrap shrink-0 hover:text-[#141416] dark:hover:text-white transition-colors"
+          >
+            FAQ
+          </Link>
+        </nav>
+
+        {/* Zone 3: Theme toggle + primary action (+ mobile menu toggle) */}
+        <div className="flex items-center gap-2 shrink-0">
+          <ThemeToggle />
+
+          <Link
+            href="/#app"
+            className="inline-flex items-center justify-center rounded-full bg-[#141416] px-4 sm:px-5 py-2 text-[13px] font-medium text-[#f4f4f3] hover:bg-[#2a2a2f] dark:bg-white dark:text-[#0b0b10] dark:hover:bg-[#e4e4e7] transition-colors whitespace-nowrap shrink-0 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4822a5]/50 dark:focus-visible:ring-[#a78bfa]/60"
+          >
+            Create clips
           </Link>
 
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm text-[#A1A1A1]">
-            <Link href="/#how-it-works" className="hover:text-white transition-colors">
-              How It Works
-            </Link>
-            <Link href="/#scoring" className="hover:text-white transition-colors">
-              Scoring
-            </Link>
-
-            <Link href="/about" className="hover:text-white transition-colors">
-              About
-            </Link>
-            <Link href="/contact" className="hover:text-white transition-colors">
-              Contact
-            </Link>
-            <Link href="/#faq" className="hover:text-white transition-colors">
-              FAQ
-            </Link>
-          </nav>
-
-          {/* Right Actions: Free Beta Badge + Auth + Pill CTA */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            {/* 100% Free Beta Pill - visible on sm+ to prevent header crowding */}
-            <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1 text-xs font-medium text-[#10B981]">
-              <Sparkles className="h-3 w-3 text-[#10B981]" />
-              <span>Free • No Sign-In Required</span>
-            </div>
-
-            {/* Optional signed-in user email indicator if already authenticated */}
-            {user?.email && (
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="hidden lg:inline-block text-xs font-mono text-[#A1A1A1] max-w-[120px] truncate" title={user.email}>
-                  {user.email}
-                </span>
-                <button
-                  onClick={handleSignOut}
-                  className="rounded-md border border-[#262626] bg-[#0A0A0A] p-2 text-[#A1A1A1] hover:text-white hover:border-[#383838] transition-colors focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:outline-none min-h-[36px] min-w-[36px] flex items-center justify-center"
-                  title="Sign out"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Vercel-style Pill CTA */}
-            <Link
-              href="/#app"
-              className="inline-flex items-center justify-center rounded-full bg-white px-3 sm:px-4 py-1.5 text-xs font-medium text-black hover:bg-[#E5E5E5] transition-all shadow-sm focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:outline-none cursor-pointer min-h-[36px]"
-            >
-              Create Clips
-            </Link>
-
-            {/* Mobile Menu Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden flex items-center justify-center rounded-md border border-[#262626] bg-[#0A0A0A] p-2 text-[#A1A1A1] hover:text-white transition-colors cursor-pointer min-h-[36px] min-w-[36px]"
-              aria-label="Toggle Navigation Menu"
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="md:hidden inline-flex items-center justify-center rounded-full border border-[#141416]/12 bg-white/80 p-2 text-[#141416] hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#f4f4f5] dark:hover:bg-white/[0.12] transition-colors min-h-[38px] min-w-[38px] cursor-pointer"
+            aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
+      </div>
 
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#262626] bg-[#0A0A0A]/95 backdrop-blur-md px-4 py-4 space-y-2 animate-in fade-in slide-in-from-top-2 duration-150">
-            {/* Mobile Free Beta Badge */}
-            <div className="flex sm:hidden items-center justify-between py-2 px-3 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-xs font-medium text-[#10B981] mb-2">
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#10B981]" />
-                Free • No Sign-In Required
-              </span>
-              <span className="text-[11px] font-mono text-[#10B981]/80">Unlimited</span>
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-t border-[#141416]/[0.08] bg-[#f4f4f3]/98 dark:border-white/[0.08] dark:bg-[#0b0b10]/96 backdrop-blur-md px-4 py-3 space-y-1">
+          {[
+            { href: '/#showcase', label: 'Showcase' },
+            { href: '/#how-it-works', label: 'How It Works' },
+            { href: '/#scoring', label: 'Scoring' },
+            { href: '/about', label: 'About' },
+            { href: '/contact', label: 'Contact' },
+            { href: '/#faq', label: 'FAQ' },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center rounded-xl px-3 py-2.5 text-sm font-medium text-[#141416] hover:bg-[#141416]/[0.05] dark:text-[#f4f4f5] dark:hover:bg-white/[0.06] transition-colors min-h-[44px]"
+            >
+              {item.label}
+            </Link>
+          ))}
+          {userEmail && (
+            <div className="mt-2 flex items-center justify-between border-t border-[#141416]/[0.08] dark:border-white/[0.08] px-3 pt-3 text-xs text-[#6b6e75] dark:text-[#8b91a1]">
+              <span className="truncate max-w-[200px]">{userEmail}</span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#b91c1c] dark:text-[#f87171] hover:underline cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
             </div>
-
-            <Link
-              href="/#how-it-works"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center text-sm font-medium text-[#EDEDED] hover:text-white hover:bg-[#141414] py-2.5 px-3 rounded-lg transition-colors min-h-[44px]"
-            >
-              How It Works
-            </Link>
-            <Link
-              href="/#scoring"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center text-sm font-medium text-[#A1A1A1] hover:text-white hover:bg-[#141414] py-2.5 px-3 rounded-lg transition-colors min-h-[44px]"
-            >
-              Transparent Scoring
-            </Link>
-
-            <Link
-              href="/about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center text-sm font-medium text-[#A1A1A1] hover:text-white hover:bg-[#141414] py-2.5 px-3 rounded-lg transition-colors min-h-[44px]"
-            >
-              About Us
-            </Link>
-            <Link
-              href="/contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center text-sm font-medium text-[#A1A1A1] hover:text-white hover:bg-[#141414] py-2.5 px-3 rounded-lg transition-colors min-h-[44px]"
-            >
-              Contact Us
-            </Link>
-            <Link
-              href="/#faq"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center text-sm font-medium text-[#A1A1A1] hover:text-white hover:bg-[#141414] py-2.5 px-3 rounded-lg transition-colors min-h-[44px]"
-            >
-              FAQ
-            </Link>
-
-            {user?.email && (
-              <div className="pt-2 border-t border-[#262626] flex items-center justify-between text-xs text-[#A1A1A1] px-3">
-                <span className="truncate max-w-[200px]">{user.email}</span>
-                <button
-                  onClick={handleSignOut}
-                  className="text-xs text-[#EF4444] hover:underline py-1"
-                >
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </header>
-    </>
+          )}
+        </div>
+      )}
+    </header>
   );
 }

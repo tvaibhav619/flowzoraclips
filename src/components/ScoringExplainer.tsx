@@ -1,96 +1,97 @@
 import React from 'react';
 
+const DIMENSIONS = [
+  {
+    index: '01',
+    title: 'Hook Strength',
+    range: '0 – 10',
+    description:
+      'Evaluates the opening 3–5 seconds. Does the speaker lead with a surprising claim, bold number, contrarian angle, or open curiosity loop that earns attention?',
+  },
+  {
+    index: '02',
+    title: 'Standalone Coherence',
+    range: '0 – 10',
+    description:
+      'Checks whether a stranger can understand the clip with zero prior context. Segments with dangling pronouns or unintroduced names are downranked or re-snapped.',
+  },
+  {
+    index: '03',
+    title: 'Emotional Payoff',
+    range: '0 – 10',
+    description:
+      'Scores the ending of the moment. Does it actually pay off the hook with a concrete lesson, memorable punchline, or genuine turning point?',
+  },
+  {
+    index: '04',
+    title: 'Topic-Trend Alignment',
+    range: '0 – 10',
+    description:
+      'Measures resonance with creator, startup, career, finance, tech, and culture conversations that travel well on Shorts, Reels, and LinkedIn.',
+  },
+];
+
 export default function ScoringExplainer() {
   return (
-    <section id="scoring" className="relative border-t border-[#262626] bg-[#000000]/40 backdrop-blur-[2px] py-16 sm:py-24">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
+    <section
+      id="scoring"
+      className="vizard-blush-wash relative border-t border-[#141416]/[0.06] dark:border-white/[0.07] py-20 sm:py-28 scroll-mt-16"
+    >
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
-          <div className="font-mono text-xs uppercase tracking-wider text-[#A1A1A1] mb-2">
-            Structured Evaluation Matrix
-          </div>
-          <h2 className="text-2xl sm:text-4xl font-semibold text-white tracking-[-0.03em] text-balance">
-            Transparent Scoring, Not an Opaque “Virality” Number
+          <p className="text-xs font-medium tracking-[0.06em] text-[#4822a5] dark:text-[#a78bfa] uppercase">
+            Transparent scoring
+          </p>
+          <h2 className="mt-3 font-display text-3xl sm:text-5xl font-semibold tracking-[-0.025em] text-[#141416] dark:text-white text-balance">
+            Clear reasoning, not a black-box virality number
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#A1A1A1] leading-relaxed">
-            Most clipping tools output an arbitrary score like “89% Viral” without explaining why a segment was cut. FLOWZORA Clips evaluates every candidate segment across four distinct dimensions via structured Gemini API reasoning — with a Groq LLM backup if Gemini hits quota — then fuses zero-cost audio signals (energy peaks, speech excitement) into the final rank.
+          <p className="mt-3 text-sm sm:text-base text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed">
+            Instead of showing an unexplained “89% Viral” label, FLOWZORA Clips scores every candidate across four dimensions via Google Gemini (with automatic Groq LLM backup), then layers in zero-cost audio cues from the room.
           </p>
         </div>
 
-        {/* 4 Dimension Matrix */}
-        <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">1. Hook Strength</h3>
-              <span className="font-mono rounded-[4px] bg-[#10B981]/10 border border-[#10B981]/20 px-2 py-0.5 text-xs font-semibold text-[#10B981] tabular-nums">
-                0 – 10
-              </span>
+        {/* 2x2 Dimension Grid */}
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          {DIMENSIONS.map((item) => (
+            <div
+              key={item.index}
+              className="rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a]/90 p-6 sm:p-7 transition-colors hover:border-[#4822a5]/25 dark:hover:border-[#a78bfa]/35"
+            >
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-display text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#141416] dark:text-white">
+                  {item.index}. {item.title}
+                </h3>
+                <span className="font-mono text-xs font-medium text-[#4822a5] dark:text-[#a78bfa] tabular-nums whitespace-nowrap shrink-0">
+                  {item.range}
+                </span>
+              </div>
+              <p className="mt-2.5 text-sm text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed">
+                {item.description}
+              </p>
             </div>
-            <p className="mt-2.5 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-              Evaluates the first 3–5 seconds. Does the speaker start with a bold statement, surprising data point, contrarian opinion, or an open curiosity loop that halts scrolling?
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">2. Standalone Coherence</h3>
-              <span className="font-mono rounded-[4px] bg-[#10B981]/10 border border-[#10B981]/20 px-2 py-0.5 text-xs font-semibold text-[#10B981] tabular-nums">
-                0 – 10
-              </span>
-            </div>
-            <p className="mt-2.5 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-              Checks if the clip makes sense in isolation. Candidates relying on unintroduced names or dangling conversational references are downranked or re-snapped to topic boundaries.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">3. Emotional Payoff</h3>
-              <span className="font-mono rounded-[4px] bg-[#10B981]/10 border border-[#10B981]/20 px-2 py-0.5 text-xs font-semibold text-[#10B981] tabular-nums">
-                0 – 10
-              </span>
-            </div>
-            <p className="mt-2.5 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-              Scores the resolution of the segment. Does the clip deliver on the hook with an actionable takeaway, a moment of vulnerability, or a memorable punchline?
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">4. Topic-Trend Alignment</h3>
-              <span className="font-mono rounded-[4px] bg-[#10B981]/10 border border-[#10B981]/20 px-2 py-0.5 text-xs font-semibold text-[#10B981] tabular-nums">
-                0 – 10
-              </span>
-            </div>
-            <p className="mt-2.5 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-              Measures resonance with current Indian creator topics (startup building, career growth, financial freedom, creator economy, cultural commentary).
-            </p>
-          </div>
+          ))}
         </div>
 
-        {/* Quality-driven Count vs Fixed-Interval Chunking */}
-        <div className="mt-6 rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-          <div className="font-mono text-xs uppercase tracking-wider text-[#A1A1A1] mb-1">
-            Audio-Signal Fusion
+        {/* Bottom Supporting Strip (Hairline columns, no card soup) */}
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 border-t border-[#141416]/[0.09] dark:border-white/[0.09] pt-10">
+          <div>
+            <p className="text-xs font-medium text-[#6b6e75] dark:text-[#8b91a1]">Audio-signal fusion</p>
+            <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em] text-[#141416] dark:text-white">
+              Words judged by AI, moments confirmed by sound
+            </h3>
+            <p className="mt-2 text-sm text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed">
+              Every candidate earns up to +8 points locally from laughter peaks, excited pacing, clean pauses at entry, and resolved endings—never penalized, and zero extra API cost.
+            </p>
           </div>
-          <h3 className="text-base font-semibold text-white">
-            Words Are Judged by AI, Moments Are Confirmed by Sound
-          </h3>
-          <p className="mt-2 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-            Text scores alone miss what the room felt. Every candidate also earns up to +8 from the audio itself — laughter and applause peaks, fast excited speech, clean entries after pauses, exits that resolve. No extra API bills: signals are computed locally from your audio and word timings, and they can only ever raise a score, never lower it.
-          </p>
-        </div>
-
-        {/* Fixed Yield */}
-        <div className="mt-6 rounded-xl border border-[#262626] bg-[#0A0A0A] p-6 hover:border-[#383838] transition-colors">
-          <div className="font-mono text-xs uppercase tracking-wider text-[#A1A1A1] mb-1">
-            Yield Architecture
+          <div>
+            <p className="text-xs font-medium text-[#6b6e75] dark:text-[#8b91a1]">Context-complete cuts</p>
+            <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em] text-[#141416] dark:text-white">
+              Top 10 clips per video, never cut mid-sentence
+            </h3>
+            <p className="mt-2 text-sm text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed">
+              Overlapping candidates are deduplicated and ranked best-first. Windows prefer tight 35-second cuts but extend to the next natural sentence boundary (up to 90 seconds) whenever the idea needs room.
+            </p>
           </div>
-          <h3 className="text-base font-semibold text-white">
-            Exactly 10 Clips Per Video, Context-Complete
-          </h3>
-          <p className="mt-2 text-xs sm:text-sm text-[#A1A1A1] leading-relaxed">
-            Regional competitors slice long audio into naive 60-second fixed intervals every 3 minutes. FLOWZORA Clips uses sliding-window sentence alignment with overlap deduplication — and returns the top 10 clips per video regardless of duration. Windows prefer tight 35-second cuts but extend to the next sentence boundary (up to 90 seconds) whenever the thought needs the room, so every clip makes sense on its own.
-          </p>
         </div>
       </div>
     </section>

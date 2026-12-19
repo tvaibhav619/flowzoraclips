@@ -5,94 +5,70 @@ export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-[#262626] bg-[#000000]/80 backdrop-blur-md pt-12 pb-8 text-xs text-[#707070]">
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        {/* Main Footer Columns */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-8 pb-10 border-b border-[#1F1F1F]">
+    <footer className="border-t border-[#141416]/[0.08] dark:border-white/[0.08] bg-[#f4f4f3] dark:bg-[#0b0b10] pt-14 pb-10 text-sm text-[#3c4659] dark:text-[#b4b9c7] transition-colors duration-200">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-10 pb-12 border-b border-[#141416]/[0.08] dark:border-white/[0.08]">
           {/* Brand Column */}
           <div className="md:col-span-5 space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5 group">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-black border border-[#262626] overflow-hidden p-0.5 transition-transform group-hover:scale-105">
-                <svg viewBox="0 0 512 512" fill="none" className="h-full w-full">
-                  <path d="M 116 148 L 246 256 L 116 364 Z" stroke="#FFFFFF" strokeWidth="52" strokeLinejoin="round" strokeLinecap="round" fill="none" />
-                  <path d="M 276 148 L 406 256 L 276 364 Z" stroke="#FFFFFF" strokeWidth="52" strokeLinejoin="round" strokeLinecap="round" fill="none" />
+            <Link href="/" className="inline-flex items-center gap-2 text-[#141416] dark:text-white">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#4822a5] dark:bg-[#6d4aff] text-white"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+                  <path
+                    d="M5 6.5L11.5 12L5 17.5V6.5Z"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M12.5 6.5L19 12L12.5 17.5V6.5Z"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinejoin="round"
+                  />
                 </svg>
-              </div>
-              <span className="font-semibold text-sm text-white font-sans">
+              </span>
+              <span className="font-display text-base font-bold tracking-[-0.03em]">
                 flowzoraclips
               </span>
             </Link>
 
-            <p className="text-xs text-[#A1A1A1] leading-relaxed max-w-sm">
-              Turn long podcasts and video recordings into ranked, ready-to-post 9:16 vertical short clips. Transparent 4D highlight scoring with animated English captions, powered by Google Gemini.
+            <p className="text-xs leading-relaxed text-[#6b6e75] dark:text-[#8b91a1] max-w-sm">
+              Turn long podcasts and interviews into ranked, ready-to-post 9:16 vertical short clips with transparent 4-dimension scoring and bilingual subtitles.
             </p>
-
-            <div className="pt-1 text-[11px] text-[#666666]">
-              Operated by <strong>FLOWZORA</strong> &bull; Applied AI consulting &amp; engineering practice.
-            </div>
+            <p className="text-xs text-[#8a8d94] dark:text-[#6f7687]">
+              Operated by FLOWZORA · Applied AI consulting &amp; engineering.
+            </p>
           </div>
 
-          {/* Column 1: Product */}
+          {/* Product */}
           <div className="md:col-span-2 space-y-2.5">
-            <h4 className="font-mono text-[11px] uppercase tracking-wider text-white font-semibold">
-              Product
-            </h4>
-            <ul className="space-y-2 text-xs text-[#A1A1A1]">
-              <li>
-                <Link href="/#app" className="hover:text-white transition-colors">
-                  Clip Uploader
-                </Link>
-              </li>
-              <li>
-                <Link href="/#how-it-works" className="hover:text-white transition-colors">
-                  How It Works
-                </Link>
-              </li>
-              <li>
-                <Link href="/#scoring" className="hover:text-white transition-colors">
-                  Scoring Engine
-                </Link>
-              </li>
-              <li>
-                <Link href="/#faq" className="hover:text-white transition-colors">
-                  FAQ
-                </Link>
-              </li>
+            <h4 className="text-xs font-semibold text-[#141416] dark:text-white">Product</h4>
+            <ul className="space-y-2 text-xs text-[#6b6e75] dark:text-[#8b91a1]">
+              <li><Link href="/#app" className="hover:text-[#141416] dark:hover:text-white transition-colors">Clip Uploader</Link></li>
+              <li><Link href="/#showcase" className="hover:text-[#141416] dark:hover:text-white transition-colors">Showcase</Link></li>
+              <li><Link href="/#how-it-works" className="hover:text-[#141416] dark:hover:text-white transition-colors">How It Works</Link></li>
+              <li><Link href="/#scoring" className="hover:text-[#141416] dark:hover:text-white transition-colors">Scoring Rubric</Link></li>
+              <li><Link href="/#faq" className="hover:text-[#141416] dark:hover:text-white transition-colors">FAQ</Link></li>
             </ul>
           </div>
 
-          {/* Column 2: Legal & Compliance */}
+          {/* Legal */}
           <div className="md:col-span-3 space-y-2.5">
-            <h4 className="font-mono text-[11px] uppercase tracking-wider text-white font-semibold">
-              Legal &amp; AdSense
-            </h4>
-            <ul className="space-y-2 text-xs text-[#A1A1A1]">
-              <li>
-                <Link href="/privacy" className="hover:text-white transition-colors">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="hover:text-white transition-colors">
-                  Terms of Service
-                </Link>
-              </li>
-              <li>
-                <Link href="/cookies" className="hover:text-white transition-colors">
-                  Cookie Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms#dmca" className="hover:text-white transition-colors">
-                  DMCA &amp; Copyright
-                </Link>
-              </li>
+            <h4 className="text-xs font-semibold text-[#141416] dark:text-white">Legal</h4>
+            <ul className="space-y-2 text-xs text-[#6b6e75] dark:text-[#8b91a1]">
+              <li><Link href="/privacy" className="hover:text-[#141416] dark:hover:text-white transition-colors">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-[#141416] dark:hover:text-white transition-colors">Terms of Service</Link></li>
+              <li><Link href="/cookies" className="hover:text-[#141416] dark:hover:text-white transition-colors">Cookie Policy</Link></li>
+              <li><Link href="/terms#dmca" className="hover:text-[#141416] dark:hover:text-white transition-colors">DMCA &amp; Copyright</Link></li>
               <li>
                 <a
                   href="https://adssettings.google.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#10B981] transition-colors"
+                  className="hover:text-[#4822a5] dark:hover:text-[#a78bfa] transition-colors"
                 >
                   Ad Choices (Google)
                 </a>
@@ -100,57 +76,28 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Company */}
+          {/* Company */}
           <div className="md:col-span-2 space-y-2.5">
-            <h4 className="font-mono text-[11px] uppercase tracking-wider text-white font-semibold">
-              Company
-            </h4>
-            <ul className="space-y-2 text-xs text-[#A1A1A1]">
-              <li>
-                <Link href="/about" className="hover:text-white transition-colors">
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <a href="mailto:api@flowzora.com" className="hover:text-white transition-colors">
-                  Developer API
-                </a>
-              </li>
-              <li>
-                <a href="mailto:support@flowzora.com" className="hover:text-white transition-colors">
-                  Creator Support
-                </a>
-              </li>
+            <h4 className="text-xs font-semibold text-[#141416] dark:text-white">Company</h4>
+            <ul className="space-y-2 text-xs text-[#6b6e75] dark:text-[#8b91a1]">
+              <li><Link href="/about" className="hover:text-[#141416] dark:hover:text-white transition-colors">About Us</Link></li>
+              <li><Link href="/contact" className="hover:text-[#141416] dark:hover:text-white transition-colors">Contact Us</Link></li>
+              <li><a href="mailto:api@flowzora.com" className="hover:text-[#141416] dark:hover:text-white transition-colors">Developer API</a></li>
+              <li><a href="mailto:support@flowzora.com" className="hover:text-[#141416] dark:hover:text-white transition-colors">Support</a></li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-[11px] text-[#666666]">
-          <div>
-            &copy; {currentYear} <strong>FLOWZORA</strong> (flowzoraclips.com). All rights reserved.
-          </div>
-          <div className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:underline">
-              Privacy
-            </Link>
-            <span>&bull;</span>
-            <Link href="/terms" className="hover:underline">
-              Terms
-            </Link>
-            <span>&bull;</span>
-            <Link href="/cookies" className="hover:underline">
-              Cookies
-            </Link>
-            <span>&bull;</span>
-            <Link href="/contact" className="hover:underline">
-              Contact
-            </Link>
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6b6e75] dark:text-[#8b91a1]">
+          <div>&copy; {currentYear} FLOWZORA (flowzoraclips.com). All rights reserved.</div>
+          <div className="flex items-center gap-3">
+            <Link href="/privacy" className="hover:text-[#141416] dark:hover:text-white transition-colors">Privacy</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/terms" className="hover:text-[#141416] dark:hover:text-white transition-colors">Terms</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/cookies" className="hover:text-[#141416] dark:hover:text-white transition-colors">Cookies</Link>
+            <span aria-hidden="true">·</span>
+            <Link href="/contact" className="hover:text-[#141416] dark:hover:text-white transition-colors">Contact</Link>
           </div>
         </div>
       </div>
