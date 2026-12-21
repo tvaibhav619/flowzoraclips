@@ -21,7 +21,6 @@ import {
   scoreCandidatesBatchWithHints,
   ScoringCircuitHints,
   buildScoringReport,
-  calculateHeuristicScore,
 } from '@/lib/pipeline/gemini-scorer';
 import { dedupeAndRankCandidates } from '@/lib/pipeline/ranker';
 import { applySignalBonuses } from '@/lib/pipeline/signal-analyzer';
@@ -34,8 +33,6 @@ import { getRealEnv } from '@/lib/config/env';
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
 const SCORE_BATCH_SIZE = 12;
-/** Above this many candidates (multi-hour videos), heuristic-prefilter before Gemini. */
-const GEMINI_CANDIDATE_CAP = 150;
 
 /**
  * Background pipeline for long videos (up to ~3 hours). Each heavy unit is
@@ -213,20 +210,8 @@ async function runProcessVideo(
       };
 
       const fillerReport = detectAndAnnotateFillers(allWords, language);
-      let candidates = generateCandidateSegments(allSegments, fillerReport.annotatedWords, duration);
-
-      // A 3-hour video yields ~900 windows — far beyond what Gemini can score
-      // in reasonable time/cost. Prefilter with the (free, instant) heuristic
-      // engine and Gemini-score only the top slice. Short videos (≤ cap)
-      // keep every candidate, unchanged behavior.
-      let prefiltered = false;
-      if (candidates.length > GEMINI_CANDIDATE_CAP) {
-        const scored = candidates.map((c) => ({ c, s: calculateHeuristicScore(c).compositeScore }));
-        scored.sort((a, b) => b.s - a.s);
-        const keep = new Set(scored.slice(0, GEMINI_CANDIDATE_CAP).map((x) => x.c.id));
-        candidates = candidates.filter((c) => keep.has(c.id));
-        prefiltered = true;
-      }
+      const candidates = generateCandidateSegments(allSegments, fillerReport.annotatedWords, duration);
+      const prefiltered = false;
 
       // Stash the merged transcript in R2 — too large for step payloads.
       await uploadBufferToR2(

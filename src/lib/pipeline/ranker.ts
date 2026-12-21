@@ -20,12 +20,10 @@ export interface RankedClipResult {
 
 const OVERLAP_THRESHOLD = 0.35; // 35% temporal overlap counts as duplicate
 const DEFAULT_QUALITY_THRESHOLD = 72; // Minimum composite score to qualify
-/** Hard ceiling: at most this many clips per video, regardless of duration. */
-export const MAX_CLIPS_PER_VIDEO = 10;
 
 /**
  * Dedupes overlapping candidate windows and ranks best-first by composite score.
- * Returns at most MAX_CLIPS_PER_VIDEO clips, regardless of video duration.
+ * Returns every non-overlapping clip that meets the quality threshold (no fixed count cap).
  */
 export function dedupeAndRankCandidates(
   candidates: CandidateWindow[],
@@ -81,15 +79,11 @@ export function dedupeAndRankCandidates(
     accepted.push(scoredList[0]);
   }
 
-  // Fixed cap: at most MAX_CLIPS_PER_VIDEO clips per video, regardless of
-  // duration. `accepted` is already score-descending, so this keeps the top 10.
-  const capped = accepted.slice(0, MAX_CLIPS_PER_VIDEO);
-
   // Convert to CandidateClip format with 1-based ranks
   // Safety ceiling only: candidates already resolve at sentence boundaries
   // up to 90s (context-complete); this just guards runaway windows.
   const MAX_ALLOWED_CLIP_DUR = 90;
-  const rankedClips: CandidateClip[] = capped.map((item, idx) => {
+  const rankedClips: CandidateClip[] = accepted.map((item, idx) => {
     const start = item.window.startTime;
     let end = item.window.endTime;
     let dur = item.window.duration;
