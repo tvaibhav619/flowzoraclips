@@ -86,10 +86,10 @@ export default function ScoringExplainer() {
           <div>
             <p className="text-xs font-medium text-[#6b6e75] dark:text-[#8b91a1]">Context-complete cuts</p>
             <h3 className="mt-1.5 font-display text-xl font-semibold tracking-[-0.02em] text-[#141416] dark:text-white">
-              Top 10 clips per video, never cut mid-sentence
+              Every qualifying clip, never cut mid-sentence
             </h3>
             <p className="mt-2 text-sm text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed">
-              Overlapping candidates are deduplicated and ranked best-first. Windows prefer tight 35-second cuts but extend to the next natural sentence boundary (up to 90 seconds) whenever the idea needs room.
+              Overlapping candidates are deduplicated and ranked best-first with no fixed clip-count cap. Windows span complete ideas up to 90 seconds, snapping cleanly to natural sentence boundaries.
             </p>
           </div>
         </div>

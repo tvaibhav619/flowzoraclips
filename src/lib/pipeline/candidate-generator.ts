@@ -14,22 +14,20 @@ export interface CandidateWindow {
 
 const SENTENCE_END_REGEX = /[.?!।,;:|।॥…\u2026\u0964\u0965\-]\s*$/;
 const MIN_CLIP_DURATION_SEC = 15;
-/** Soft target: prefer endings at or under this, but extend past it when the
- * thought needs more context to make sense (see CONTEXT_EXTENSION below). */
-const TARGET_MAX_CLIP_DURATION_SEC = 35;
+/** Soft target: allow clips to carry a full thought naturally up to 90s. */
+const TARGET_MAX_CLIP_DURATION_SEC = 90;
 /**
- * Absolute ceiling: a clip may run up to this long when — and only when —
- * ending earlier would cut a sentence mid-thought. Every extension must land
- * on a real punctuation boundary, so clips always resolve cleanly.
+ * Absolute ceiling: vertical short-form clips cap at 90s so every export
+ * stays compatible with Reels/Shorts/TikTok bounds.
  */
 const ABSOLUTE_MAX_CLIP_DURATION_SEC = 90;
-const TARGET_STRIDE_SEC = 12;
+const TARGET_STRIDE_SEC = 15;
 
 /**
  * Generates sliding-window candidate segments aligned to natural semantic sentence and pause boundaries.
  * Explicitly avoids naive fixed-interval slicing (generic other tools' limitation).
- * No hard 35s cut: windows prefer ≤35s endings but extend to the next sentence
- * boundary (up to 90s) so every clip carries the context it needs to make sense.
+ * No 30s/35s cap: windows resolve cleanly on punctuation/pause boundaries up to 90s
+ * so every clip carries the full context it needs to make sense.
  */
 export function generateCandidateSegments(
   segments: TranscriptSegment[],
@@ -95,8 +93,9 @@ export function generateCandidateSegments(
 
       if (duration >= MIN_CLIP_DURATION_SEC && duration <= TARGET_MAX_CLIP_DURATION_SEC) {
         bestEndBoundaryIdx = j;
-        // Prefer natural punctuation ending over mere pause if possible (between 20s and 35s)
-        if (boundaries[j].isPunctuation && duration >= 22) {
+        // Stop at the first natural punctuation ending once the clip has room
+        // to develop a complete thought (≥45s) instead of cutting off at ~22-35s.
+        if (boundaries[j].isPunctuation && duration >= 45) {
           break;
         }
       } else if (duration > TARGET_MAX_CLIP_DURATION_SEC) {
