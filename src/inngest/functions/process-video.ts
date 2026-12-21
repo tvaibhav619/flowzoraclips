@@ -18,7 +18,8 @@ import { isCloudflareWhisperConfigured } from '@/lib/pipeline/cloudflare-whisper
 import { detectAndAnnotateFillers } from '@/lib/pipeline/filler-detect';
 import { generateCandidateSegments, CandidateWindow } from '@/lib/pipeline/candidate-generator';
 import {
-  scoreCandidatesBatch,
+  scoreCandidatesBatchWithHints,
+  ScoringCircuitHints,
   buildScoringReport,
   calculateHeuristicScore,
 } from '@/lib/pipeline/gemini-scorer';
@@ -32,14 +33,14 @@ import { getRealEnv } from '@/lib/config/env';
 
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
-const SCORE_BATCH_SIZE = 6;
+const SCORE_BATCH_SIZE = 12;
 /** Above this many candidates (multi-hour videos), heuristic-prefilter before Gemini. */
 const GEMINI_CANDIDATE_CAP = 150;
 
 /**
  * Background pipeline for long videos (up to ~3 hours). Each heavy unit is
  * its own step so every serverless invocation stays small: one audio chunk
- * transcribed per step, one 6-candidate batch scored per step. Large
+ * transcribed per step, one 12-candidate batch scored in a single LLM call per step. Large
  * intermediates (audio chunks, transcript) ride in R2 — never in step
  * payloads.
  */
@@ -241,22 +242,25 @@ async function runProcessVideo(
       return { candidateCount: candidates.length, duration, prefiltered };
     });
 
-    // ---- Steps: Gemini-score candidates in small batches ----
+    // ---- Steps: score candidates in single-call batches (carrying circuit hints) ----
     const scoreEntries: Array<[string, CandidateScore]> = [];
+    let scoringHints: ScoringCircuitHints | undefined;
     const numBatches = Math.ceil(merged.candidateCount / SCORE_BATCH_SIZE);
     for (let b = 0; b < numBatches; b++) {
       const batchIndex = b;
-      const entries = await step.run(`score-batch-${b}`, async () => {
+      const incomingHints = scoringHints;
+      const stepResult = await step.run(`score-batch-${b}`, async () => {
         const stored = await getBufferFromR2(`jobs/${jobId}/transcript.json`);
         if (!stored) throw new Error('Missing transcript in storage.');
         const { candidates } = JSON.parse(stored.toString('utf-8')) as {
           candidates: CandidateWindow[];
         };
         const slice = candidates.slice(batchIndex * SCORE_BATCH_SIZE, (batchIndex + 1) * SCORE_BATCH_SIZE);
-        const scoreMap = await scoreCandidatesBatch(slice, language);
-        return [...scoreMap.entries()];
+        const { scoreMap, hints } = await scoreCandidatesBatchWithHints(slice, language, incomingHints);
+        return { entries: [...scoreMap.entries()], hints };
       });
-      scoreEntries.push(...entries);
+      scoreEntries.push(...stepResult.entries);
+      scoringHints = stepResult.hints;
       await updateJob(jobId, {
         status: 'scoring',
         progress: Math.round(64 + ((b + 1) / Math.max(1, numBatches)) * 26),

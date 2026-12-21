@@ -34,6 +34,14 @@ Output strict JSON with exact numerical floats and a 1-line transparent reasonin
  * Groq reuses the existing GROQ_API_KEY (free tier, OpenAI-compatible chat
  * endpoint) — no new key needed.
  */
+export interface ScoringCircuitHints {
+  geminiDisabled?: boolean;
+  geminiDisabledModels?: string[];
+  geminiReason?: ScoringFallbackReason;
+  groqDisabled?: boolean;
+  groqDisabledModels?: string[];
+}
+
 interface BatchCircuitState {
   geminiDisabled: boolean;
   geminiDisabledModels: Set<string>;
@@ -42,15 +50,45 @@ interface BatchCircuitState {
   groqDisabledModels: Set<string>;
 }
 
-const GEMINI_CALL_TIMEOUT_MS = 15_000;
-const GROQ_CALL_TIMEOUT_MS = 12_000;
-const DEFAULT_GEMINI_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'];
+const GEMINI_CALL_TIMEOUT_MS = 10_000;
+const GEMINI_BATCH_TIMEOUT_MS = 18_000;
+const GROQ_CALL_TIMEOUT_MS = 10_000;
+const GROQ_BATCH_TIMEOUT_MS = 15_000;
+const MULTI_CANDIDATE_TEXT_LIMIT = 900;
+// Use gemini-3.5-flash-lite first for fast, low-latency bulk JSON scoring (minimal thinking default).
+const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-helium'];
 const DEFAULT_GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+
+function createCircuitState(hints?: ScoringCircuitHints): BatchCircuitState {
+  return {
+    geminiDisabled: Boolean(hints?.geminiDisabled),
+    geminiDisabledModels: new Set<string>(hints?.geminiDisabledModels || []),
+    geminiReason: hints?.geminiReason,
+    groqDisabled: Boolean(hints?.groqDisabled),
+    groqDisabledModels: new Set<string>(hints?.groqDisabledModels || []),
+  };
+}
+
+function serializeCircuitHints(circuit: BatchCircuitState): ScoringCircuitHints {
+  return {
+    geminiDisabled: circuit.geminiDisabled,
+    geminiDisabledModels: [...circuit.geminiDisabledModels],
+    geminiReason: circuit.geminiReason,
+    groqDisabled: circuit.groqDisabled,
+    groqDisabledModels: [...circuit.groqDisabledModels],
+  };
+}
 
 function formatApiError(err: any): string {
   const status = err?.status ?? err?.error?.code ?? err?.code ?? '';
   const msg = String(err?.message || err || '').slice(0, 260);
   return status ? `[${status}] ${msg}` : msg;
+}
+
+function isTimeoutError(err: any): boolean {
+  const name = String(err?.name || '');
+  const msg = String(err?.message || err || '');
+  return /TimeoutError|AbortError/i.test(name) || /timed out|timeout/i.test(msg);
 }
 
 function isAuthGeminiError(err: any): boolean {
@@ -62,7 +100,11 @@ function isAuthGeminiError(err: any): boolean {
 function isModelOrQuotaGeminiError(err: any): boolean {
   const status = Number(err?.status ?? err?.error?.code ?? err?.code ?? 0);
   const text = `${err?.message ?? ''} ${JSON.stringify(err?.error ?? '')}`;
-  return [400, 404, 429].includes(status) || /RESOURCE_EXHAUSTED|quota|NOT_FOUND|no longer available/i.test(text);
+  return (
+    isTimeoutError(err) ||
+    [400, 404, 429, 503, 504].includes(status) ||
+    /RESOURCE_EXHAUSTED|quota|NOT_FOUND|no longer available|DEADLINE_EXCEEDED|UNAVAILABLE/i.test(text)
+  );
 }
 
 function isAuthGroqError(err: any): boolean {
@@ -74,7 +116,95 @@ function isAuthGroqError(err: any): boolean {
 function isRateLimitGroqError(err: any): boolean {
   const status = Number(err?.status ?? 0);
   const text = String(err?.message || '');
-  return status === 429 || /rate_limit|quota/i.test(text);
+  return isTimeoutError(err) || status === 429 || /rate_limit|quota/i.test(text);
+}
+
+function getGeminiModels(): string[] {
+  const configuredModel = getRealEnv('GEMINI_MODEL');
+  return configuredModel
+    ? [configuredModel, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== configuredModel)]
+    : DEFAULT_GEMINI_MODELS;
+}
+
+function getGroqModels(): string[] {
+  const configured = (process.env.GROQ_SCORING_MODEL || '').trim();
+  return configured
+    ? [configured, ...DEFAULT_GROQ_MODELS.filter((m) => m !== configured)]
+    : DEFAULT_GROQ_MODELS;
+}
+
+function truncateForBatch(text: string): string {
+  const compact = (text || '').replace(/\s+/g, ' ').trim();
+  if (compact.length <= MULTI_CANDIDATE_TEXT_LIMIT) return compact;
+  return `${compact.slice(0, MULTI_CANDIDATE_TEXT_LIMIT)}…`;
+}
+
+function buildMultiCandidatePrompt(candidates: CandidateWindow[], contextLanguage: string): string {
+  const items = candidates.map((c) => ({
+    id: c.id,
+    durationSec: c.duration,
+    startSec: c.startTime,
+    endSec: c.endTime,
+    openingLine: c.firstSentence.slice(0, 220),
+    closingLine: c.lastSentence.slice(0, 220),
+    transcript: truncateForBatch(c.text),
+  }));
+
+  return `Language context: ${contextLanguage}
+Evaluate EVERY candidate clip below and return a JSON object with a "scores" array containing exactly one object per candidate id (use the exact "id" string provided).
+
+Each item in "scores" must have:
+- id (exact matching string)
+- hookStrength (float 0.0 to 10.0)
+- standaloneCoherence (float 0.0 to 10.0)
+- emotionalPayoff (float 0.0 to 10.0)
+- topicTrendAlignment (float 0.0 to 10.0)
+- reasoning (1 short sentence)
+
+Candidates JSON:
+${JSON.stringify(items)}`;
+}
+
+function parseMultiCandidateJson(
+  rawText: string,
+  expectedIds: Set<string>,
+  engine: ScoringEngine
+): Map<string, CandidateScore> {
+  const out = new Map<string, CandidateScore>();
+  const cleaned = rawText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  if (!cleaned) return out;
+  const parsed = JSON.parse(cleaned);
+  const arr: any[] = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.scores)
+      ? parsed.scores
+      : Array.isArray(parsed?.results)
+        ? parsed.results
+        : [];
+  for (const item of arr) {
+    const id = typeof item?.id === 'string' ? item.id : '';
+    if (!id || !expectedIds.has(id) || out.has(id)) continue;
+    const dimensions: ScoreDimensions = {
+      hookStrength: clampScore(item.hookStrength),
+      standaloneCoherence: clampScore(item.standaloneCoherence),
+      emotionalPayoff: clampScore(item.emotionalPayoff),
+      topicTrendAlignment: clampScore(item.topicTrendAlignment),
+    };
+    out.set(id, {
+      dimensions,
+      compositeScore: calculateCompositeScore(dimensions),
+      reasoning: typeof item.reasoning === 'string' && item.reasoning.trim()
+        ? item.reasoning.trim()
+        : 'Strong contextual engagement and topic alignment.',
+      scoringEngine: engine,
+    });
+  }
+  return out;
 }
 
 export async function scoreCandidateWithGemini(
@@ -103,10 +233,7 @@ ${candidate.text}
 
 Evaluate this candidate and respond with structured JSON.`;
 
-    const configuredModel = getRealEnv('GEMINI_MODEL');
-    const models = configuredModel
-      ? [configuredModel, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== configuredModel)]
-      : DEFAULT_GEMINI_MODELS;
+    const models = getGeminiModels();
 
     for (const model of models) {
       if (circuit?.geminiDisabled || circuit?.geminiDisabledModels.has(model)) continue;
@@ -120,7 +247,7 @@ Evaluate this candidate and respond with structured JSON.`;
             system_instruction: SCORING_SYSTEM_INSTRUCTION,
             store: false,
             generation_config: {
-              thinking_level: 'low',
+              thinking_level: 'minimal',
             },
             response_format: {
               type: 'text',
@@ -429,36 +556,260 @@ export function buildScoringReport(scores: Iterable<CandidateScore>): ScoringRep
   };
 }
 
+async function scoreMultiWithGemini(
+  candidates: CandidateWindow[],
+  contextLanguage: string,
+  circuit: BatchCircuitState
+): Promise<Map<string, CandidateScore>> {
+  const out = new Map<string, CandidateScore>();
+  const apiKey = getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY');
+  if (!apiKey || circuit.geminiDisabled || candidates.length === 0) return out;
+
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+  const prompt = buildMultiCandidatePrompt(candidates, contextLanguage);
+  const expectedIds = new Set(candidates.map((c) => c.id));
+  const models = getGeminiModels();
+
+  for (const model of models) {
+    if (circuit.geminiDisabled || circuit.geminiDisabledModels.has(model)) continue;
+    try {
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const interaction = await Promise.race([
+        ai.interactions.create({
+          model,
+          input: prompt,
+          system_instruction: SCORING_SYSTEM_INSTRUCTION,
+          store: false,
+          generation_config: {
+            thinking_level: 'minimal',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                scores: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      id: { type: 'string' },
+                      hookStrength: { type: 'number' },
+                      standaloneCoherence: { type: 'number' },
+                      emotionalPayoff: { type: 'number' },
+                      topicTrendAlignment: { type: 'number' },
+                      reasoning: { type: 'string' },
+                    },
+                    required: [
+                      'id',
+                      'hookStrength',
+                      'standaloneCoherence',
+                      'emotionalPayoff',
+                      'topicTrendAlignment',
+                      'reasoning',
+                    ],
+                  },
+                },
+              },
+              required: ['scores'],
+            },
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutId = setTimeout(
+            () => reject(new Error(`Gemini batch scoring timed out after ${GEMINI_BATCH_TIMEOUT_MS}ms`)),
+            GEMINI_BATCH_TIMEOUT_MS
+          );
+        }),
+      ]).finally(() => {
+        if (timeoutId) clearTimeout(timeoutId);
+      });
+
+      const responseText = interaction.output_text?.trim() || '';
+      const parsed = parseMultiCandidateJson(responseText, expectedIds, 'gemini');
+      if (parsed.size > 0) {
+        await recordApiUsage({ provider: 'gemini', kind: 'request', amount: 1 });
+        return parsed;
+      }
+      circuit.geminiReason = 'empty_response';
+    } catch (err: any) {
+      const reason = classifyScoringError(err);
+      circuit.geminiReason = circuit.geminiReason ?? reason;
+      console.warn(
+        `Gemini batch scoring failed (${reason}) using model "${model}": ${formatApiError(err)}`
+      );
+      if (isAuthGeminiError(err)) {
+        if (!circuit.geminiDisabled) {
+          console.warn('[Scoring] Circuit breaker opened for Gemini (auth error) — skipping remaining Gemini calls.');
+        }
+        circuit.geminiDisabled = true;
+        break;
+      }
+      if (isModelOrQuotaGeminiError(err)) {
+        circuit.geminiDisabledModels.add(model);
+        if (models.every((m) => circuit.geminiDisabledModels.has(m))) {
+          if (!circuit.geminiDisabled) {
+            console.warn('[Scoring] Circuit breaker opened for all Gemini models — using Groq backup.');
+          }
+          circuit.geminiDisabled = true;
+        }
+        continue;
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+async function scoreMultiWithGroq(
+  candidates: CandidateWindow[],
+  contextLanguage: string,
+  circuit: BatchCircuitState
+): Promise<Map<string, CandidateScore>> {
+  const out = new Map<string, CandidateScore>();
+  const apiKey = getRealEnv('GROQ_API_KEY');
+  if (!apiKey || circuit.groqDisabled || candidates.length === 0) return out;
+
+  const prompt = buildMultiCandidatePrompt(candidates, contextLanguage);
+  const expectedIds = new Set(candidates.map((c) => c.id));
+  const models = getGroqModels();
+
+  for (const model of models) {
+    if (circuit.groqDisabled || circuit.groqDisabledModels.has(model)) continue;
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        signal: AbortSignal.timeout(GROQ_BATCH_TIMEOUT_MS),
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: SCORING_SYSTEM_INSTRUCTION },
+            { role: 'user', content: prompt },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        const err: any = new Error(`Groq batch failed (${res.status}): ${errText.slice(0, 200)}`);
+        err.status = res.status;
+        console.warn(`[Scoring] ${err.message}`);
+        if (isAuthGroqError(err)) {
+          circuit.groqDisabled = true;
+          break;
+        }
+        if (isGroqModelNotFound(err) || isRateLimitGroqError(err)) {
+          circuit.groqDisabledModels.add(model);
+          if (models.every((m) => circuit.groqDisabledModels.has(m))) {
+            circuit.groqDisabled = true;
+          }
+          continue;
+        }
+        break;
+      }
+      const data: any = await res.json();
+      const content: string = data?.choices?.[0]?.message?.content?.trim() || '';
+      const parsed = parseMultiCandidateJson(content, expectedIds, 'groq');
+      if (parsed.size > 0) {
+        await recordApiUsage({
+          provider: 'groq-scoring',
+          kind: 'token',
+          amount: estimateTokens(prompt + content),
+        });
+        return parsed;
+      }
+    } catch (err: any) {
+      console.warn(`[Scoring] Groq batch model "${model}" error:`, formatApiError(err));
+      if (isGroqModelNotFound(err) || isRateLimitGroqError(err)) {
+        circuit.groqDisabledModels.add(model);
+        if (models.every((m) => circuit.groqDisabledModels.has(m))) {
+          circuit.groqDisabled = true;
+        }
+        continue;
+      }
+      break;
+    }
+  }
+  return out;
+}
+
 /**
- * Score multiple candidate windows in parallel.
+ * Score multiple candidate windows efficiently in a single structured batch
+ * request (Gemini first → Groq backup → per-candidate fallback for any missed
+ * IDs → offline heuristic). Returns updated circuit hints so subsequent Inngest
+ * batch steps skip timed-out or rate-limited models immediately.
+ */
+export async function scoreCandidatesBatchWithHints(
+  candidates: CandidateWindow[],
+  contextLanguage: string = 'hinglish',
+  hints?: ScoringCircuitHints
+): Promise<{ scoreMap: Map<string, CandidateScore>; hints: ScoringCircuitHints }> {
+  const scoreMap = new Map<string, CandidateScore>();
+  if (candidates.length === 0) {
+    return { scoreMap, hints: serializeCircuitHints(createCircuitState(hints)) };
+  }
+
+  const circuit = createCircuitState(hints);
+
+  // 1) Try scoring the whole batch in ONE Gemini call.
+  const geminiMap = await scoreMultiWithGemini(candidates, contextLanguage, circuit);
+  for (const [id, score] of geminiMap) scoreMap.set(id, score);
+
+  // 2) Score any remaining candidates in ONE Groq call.
+  let missing = candidates.filter((c) => !scoreMap.has(c.id));
+  if (missing.length > 0 && !circuit.groqDisabled) {
+    const groqMap = await scoreMultiWithGroq(missing, contextLanguage, circuit);
+    for (const [id, score] of groqMap) scoreMap.set(id, score);
+  }
+
+  // 3) Only if a few IDs were omitted by a partial JSON response (and at least
+  //    one AI model is still healthy), run targeted per-candidate calls.
+  missing = candidates.filter((c) => !scoreMap.has(c.id));
+  const hasHealthyAi = !circuit.geminiDisabled || !circuit.groqDisabled;
+  if (missing.length > 0 && missing.length < candidates.length && hasHealthyAi) {
+    const chunkSize = 2;
+    for (let i = 0; i < missing.length; i += chunkSize) {
+      const chunk = missing.slice(i, i + chunkSize);
+      const results = await Promise.all(
+        chunk.map(async (c) => ({
+          id: c.id,
+          score: await scoreCandidateWithGemini(c, contextLanguage, circuit),
+        }))
+      );
+      results.forEach(({ id, score }) => scoreMap.set(id, score));
+    }
+  }
+
+  // 4) Guarantee every candidate has a score (explicitly tagged heuristic fallback).
+  const fallbackReason: ScoringFallbackReason =
+    circuit.geminiReason ||
+    (getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY') ? 'api_error' : 'no_api_key');
+  for (const c of candidates) {
+    if (!scoreMap.has(c.id)) {
+      scoreMap.set(c.id, { ...calculateHeuristicScore(c), fallbackReason });
+    }
+  }
+
+  return { scoreMap, hints: serializeCircuitHints(circuit) };
+}
+
+/**
+ * Score multiple candidate windows (backwards-compatible wrapper).
  */
 export async function scoreCandidatesBatch(
   candidates: CandidateWindow[],
   contextLanguage: string = 'hinglish'
 ): Promise<Map<string, CandidateScore>> {
-  const scoreMap = new Map<string, CandidateScore>();
-  const circuit: BatchCircuitState = {
-    geminiDisabled: false,
-    geminiDisabledModels: new Set<string>(),
-    groqDisabled: false,
-    groqDisabledModels: new Set<string>(),
-  };
-
-  // Run scoring in small waves of 2 to avoid instant free-tier RPM/TPM bursts
-  // while letting per-model circuit breakers switch models cleanly.
-  const chunkSize = 2;
-  for (let i = 0; i < candidates.length; i += chunkSize) {
-    const chunk = candidates.slice(i, i + chunkSize);
-    const results = await Promise.all(
-      chunk.map(async (c) => {
-        const score = await scoreCandidateWithGemini(c, contextLanguage, circuit);
-        return { id: c.id, score };
-      })
-    );
-
-    results.forEach(({ id, score }) => scoreMap.set(id, score));
-  }
-
+  const { scoreMap } = await scoreCandidatesBatchWithHints(candidates, contextLanguage);
   return scoreMap;
 }
 
