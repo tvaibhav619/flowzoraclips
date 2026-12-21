@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, Schema } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { ScriptPreference } from './types';
 import { getRealEnv } from '@/lib/config/env';
 
@@ -29,31 +29,36 @@ export interface SocialCopyResult {
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY');
   if (!apiKey) return null;
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
 }
 
-const socialCopyJsonSchema: Schema = {
-  type: Type.OBJECT,
+const DEFAULT_GEMINI_MODELS = ['gemini-helium', 'gemini-3.5-flash-lite'];
+
+const socialCopyJsonSchema = {
+  type: 'object' as const,
   properties: {
     title: {
-      type: Type.STRING,
+      type: 'string' as const,
       description: 'Ultra-catchy, high-CTR headline with 1-2 relevant emojis (under 60 chars).',
     },
     hook: {
-      type: Type.STRING,
+      type: 'string' as const,
       description: 'Opening 1-2 sentence hook designed to stop the scroll in first 3 seconds.',
     },
     caption: {
-      type: Type.STRING,
+      type: 'string' as const,
       description: 'Engaging 3-4 sentence video context explaining key takeaway with call to action.',
     },
     hashtags: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
+      type: 'array' as const,
+      items: { type: 'string' as const },
       description: '5 to 8 high-relevance hashtags tailored for Hinglish/Indian creator community.',
     },
     pinnedComment: {
-      type: Type.STRING,
+      type: 'string' as const,
       description: 'Thought-provoking question to spark audience debate and comments.',
     },
   },
@@ -91,19 +96,40 @@ ${scriptDirective}
 
 Return a clean, high-impact JSON object matching the requested schema.`;
 
-      const model = getRealEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
+      const configuredModel = getRealEnv('GEMINI_MODEL');
+      const models = configuredModel
+        ? [configuredModel, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== configuredModel)]
+        : DEFAULT_GEMINI_MODELS;
 
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: socialCopyJsonSchema,
-          temperature: 0.7,
-        },
-      });
+      let parsed: any = null;
+      let lastErr: any = null;
+      for (const model of models) {
+        try {
+          const interaction = await ai.interactions.create({
+            model,
+            input: prompt,
+            store: false,
+            generation_config: {
+              thinking_level: 'low',
+            },
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: socialCopyJsonSchema,
+            },
+          });
+          const text = interaction.output_text?.trim();
+          if (text) {
+            parsed = JSON.parse(text);
+            break;
+          }
+        } catch (err) {
+          lastErr = err;
+          console.warn(`[Gemini Social Copy] Model "${model}" failed, trying next:`, err);
+        }
+      }
 
-      const parsed = JSON.parse(response.text || '{}');
+      if (!parsed) throw lastErr || new Error('Empty response from Gemini social copy generator');
 
       return {
         clipId: req.clipId,
