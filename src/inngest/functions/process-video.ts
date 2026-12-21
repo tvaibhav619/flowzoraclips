@@ -32,12 +32,12 @@ import { getRealEnv } from '@/lib/config/env';
 
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
-const SCORE_BATCH_SIZE = 12;
+const SCORE_BATCH_SIZE = 8;
 
 /**
  * Background pipeline for long videos (up to ~3 hours). Each heavy unit is
  * its own step so every serverless invocation stays small: one audio chunk
- * transcribed per step, one 12-candidate batch scored in a single LLM call per step. Large
+ * transcribed per step, one 8-candidate batch scored in a single LLM call per step. Large
  * intermediates (audio chunks, transcript) ride in R2 — never in step
  * payloads.
  */

@@ -105,19 +105,22 @@ Return a clean, high-impact JSON object matching the requested schema.`;
       let lastErr: any = null;
       for (const model of models) {
         try {
-          const interaction = await ai.interactions.create({
-            model,
-            input: prompt,
-            store: false,
-            generation_config: {
-              thinking_level: 'low',
+          const interaction = await ai.interactions.create(
+            {
+              model,
+              input: prompt,
+              store: false,
+              generation_config: {
+                thinking_level: 'minimal',
+              },
+              response_format: {
+                type: 'text',
+                mime_type: 'application/json',
+                schema: socialCopyJsonSchema,
+              },
             },
-            response_format: {
-              type: 'text',
-              mime_type: 'application/json',
-              schema: socialCopyJsonSchema,
-            },
-          });
+            { maxRetries: 0, timeout: 15_000 }
+          );
           const text = interaction.output_text?.trim();
           if (text) {
             parsed = JSON.parse(text);

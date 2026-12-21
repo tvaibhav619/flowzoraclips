@@ -50,11 +50,12 @@ interface BatchCircuitState {
   groqDisabledModels: Set<string>;
 }
 
-const GEMINI_CALL_TIMEOUT_MS = 10_000;
-const GEMINI_BATCH_TIMEOUT_MS = 18_000;
-const GROQ_CALL_TIMEOUT_MS = 10_000;
-const GROQ_BATCH_TIMEOUT_MS = 15_000;
-const MULTI_CANDIDATE_TEXT_LIMIT = 900;
+const GEMINI_CALL_TIMEOUT_MS = 12_000;
+const GEMINI_BATCH_TIMEOUT_MS = 25_000;
+const GROQ_CALL_TIMEOUT_MS = 12_000;
+const GROQ_BATCH_TIMEOUT_MS = 20_000;
+// Keep multi-candidate prompts compact so Gemini stays fast and Groq free-tier TPM limits don't trip.
+const MULTI_CANDIDATE_TEXT_LIMIT = 450;
 // Use gemini-3.5-flash-lite first for fast, low-latency bulk JSON scoring (minimal thinking default).
 const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-helium'];
 const DEFAULT_GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
@@ -145,8 +146,8 @@ function buildMultiCandidatePrompt(candidates: CandidateWindow[], contextLanguag
     durationSec: c.duration,
     startSec: c.startTime,
     endSec: c.endTime,
-    openingLine: c.firstSentence.slice(0, 220),
-    closingLine: c.lastSentence.slice(0, 220),
+    openingLine: c.firstSentence.slice(0, 160),
+    closingLine: c.lastSentence.slice(0, 160),
     transcript: truncateForBatch(c.text),
   }));
 
@@ -239,9 +240,10 @@ Evaluate this candidate and respond with structured JSON.`;
       if (circuit?.geminiDisabled || circuit?.geminiDisabledModels.has(model)) continue;
 
       try {
-        let timeoutId: ReturnType<typeof setTimeout> | undefined;
-        const interaction = await Promise.race([
-          ai.interactions.create({
+        // maxRetries: 0 prevents the SDK's default 5x backoff retry loop from
+        // eating the timeout window and masking real 429/503/404 errors.
+        const interaction = await ai.interactions.create(
+          {
             model,
             input: prompt,
             system_instruction: SCORING_SYSTEM_INSTRUCTION,
@@ -264,16 +266,9 @@ Evaluate this candidate and respond with structured JSON.`;
                 required: ['hookStrength', 'standaloneCoherence', 'emotionalPayoff', 'topicTrendAlignment', 'reasoning'],
               },
             },
-          }),
-          new Promise<never>((_, reject) => {
-            timeoutId = setTimeout(
-              () => reject(new Error(`Gemini scoring timed out after ${GEMINI_CALL_TIMEOUT_MS}ms`)),
-              GEMINI_CALL_TIMEOUT_MS
-            );
-          }),
-        ]).finally(() => {
-          if (timeoutId) clearTimeout(timeoutId);
-        });
+          },
+          { maxRetries: 0, timeout: GEMINI_CALL_TIMEOUT_MS }
+        );
 
         const responseText = interaction.output_text?.trim();
         if (responseText) {
@@ -576,9 +571,10 @@ async function scoreMultiWithGemini(
   for (const model of models) {
     if (circuit.geminiDisabled || circuit.geminiDisabledModels.has(model)) continue;
     try {
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      const interaction = await Promise.race([
-        ai.interactions.create({
+      // maxRetries: 0 surfaces real 429/503/404 status codes immediately instead
+      // of retrying silently until the timeout fires.
+      const interaction = await ai.interactions.create(
+        {
           model,
           input: prompt,
           system_instruction: SCORING_SYSTEM_INSTRUCTION,
@@ -618,16 +614,9 @@ async function scoreMultiWithGemini(
               required: ['scores'],
             },
           },
-        }),
-        new Promise<never>((_, reject) => {
-          timeoutId = setTimeout(
-            () => reject(new Error(`Gemini batch scoring timed out after ${GEMINI_BATCH_TIMEOUT_MS}ms`)),
-            GEMINI_BATCH_TIMEOUT_MS
-          );
-        }),
-      ]).finally(() => {
-        if (timeoutId) clearTimeout(timeoutId);
-      });
+        },
+        { maxRetries: 0, timeout: GEMINI_BATCH_TIMEOUT_MS }
+      );
 
       const responseText = interaction.output_text?.trim() || '';
       const parsed = parseMultiCandidateJson(responseText, expectedIds, 'gemini');
