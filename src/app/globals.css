@@ -34,6 +34,10 @@
     background-color: #f4f4f3;
     color: #141416;
     color-scheme: light;
+    --font-jakarta: "Plus Jakarta Sans";
+    --font-dm-sans: "DM Sans";
+    --font-plex-mono: "IBM Plex Mono";
+    --font-devanagari: "Noto Sans Devanagari";
     --scrubber-fill-start: #4822a5;
     --scrubber-track: #dcdce0;
   }

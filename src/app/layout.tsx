@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans, DM_Sans, IBM_Plex_Mono, Noto_Sans_Devanagari } from 'next/font/google';
 import GlobalAmbientBackground from '@/components/GlobalAmbientBackground';
 import './globals.css';
 
@@ -10,33 +9,8 @@ export const viewport: Viewport = {
   themeColor: '#f4f4f3',
 };
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  variable: '--font-jakarta',
-  display: 'swap',
-  weight: ['500', '600', '700', '800'],
-});
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  variable: '--font-dm-sans',
-  display: 'swap',
-  weight: ['400', '500', '600', '700'],
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  variable: '--font-plex-mono',
-  display: 'swap',
-  weight: ['400', '500', '600'],
-});
-
-const notoSansDevanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari'],
-  variable: '--font-devanagari',
-  display: 'swap',
-  weight: ['400', '500', '600', '700'],
-});
+const GOOGLE_FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://flowzoraclips.com'),
@@ -84,12 +58,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`scroll-smooth ${plusJakartaSans.variable} ${dmSans.variable} ${ibmPlexMono.variable} ${notoSansDevanagari.variable}`}
-    >
+    <html lang="en" suppressHydrationWarning className="scroll-smooth">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="bg-[#f4f4f3] text-[#141416] dark:bg-[#0b0b10] dark:text-[#f4f4f5] font-sans antialiased selection:bg-[#4822a5]/15 selection:text-[#141416] dark:selection:bg-[#a78bfa]/30 dark:selection:text-white relative min-h-screen transition-colors duration-200">
