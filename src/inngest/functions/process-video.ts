@@ -21,6 +21,7 @@ import {
   scoreCandidatesBatchWithHints,
   ScoringCircuitHints,
   buildScoringReport,
+  calculateHeuristicScore,
 } from '@/lib/pipeline/gemini-scorer';
 import { dedupeAndRankCandidates } from '@/lib/pipeline/ranker';
 import { applySignalBonuses } from '@/lib/pipeline/signal-analyzer';
@@ -33,13 +34,15 @@ import { getRealEnv } from '@/lib/config/env';
 const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
 const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
 const SCORE_BATCH_SIZE = 8;
+/** Group up to 6 LLM batches (48 candidates) per Inngest step to avoid cold-start and R2 overhead. */
+const SCORE_STEP_SIZE = 48;
 
 /**
- * Background pipeline for long videos (up to ~3 hours). Each heavy unit is
- * its own step so every serverless invocation stays small: one audio chunk
- * transcribed per step, one 8-candidate batch scored in a single LLM call per step. Large
- * intermediates (audio chunks, transcript) ride in R2 — never in step
- * payloads.
+ * Background pipeline for long videos (up to ~3 hours). Heavy stages are
+ * durable Inngest steps sized for speed without compromising quality:
+ * audio extraction/chunking, transcription (6x parallel sub-chunks),
+ * batched scoring (48 candidates per step, single LLM call per 8 candidates),
+ * and finalize. Large intermediates ride in R2 — never in step payloads.
  */
 export const processVideo = inngest.createFunction(
   { id: 'process-video', triggers: [{ event: PROCESS_VIDEO_EVENT }], retries: 2 },
@@ -78,29 +81,25 @@ async function runProcessVideo(
 
     // ---- Step 1: load media, extract audio, split into R2-backed chunks ----
     const prep = await step.run('load-media', async () => {
-      await updateJob(jobId, { status: 'extracting', progress: 4, stageDetail: 'Extracting audio…' });
-      const source = await getBufferFromR2(fileKey);
+      const [, source] = await Promise.all([
+        updateJob(jobId, { status: 'extracting', progress: 4, stageDetail: 'Extracting audio…' }),
+        getBufferFromR2(fileKey),
+      ]);
       if (!source || source.length === 0) {
         throw new Error('Could not retrieve media file from storage. Please re-upload and try again.');
       }
 
-      let audioBuffer: Buffer;
-      let audioFilename = filename;
-      if (isVideoFile(filename)) {
-        try {
-          const extracted = await extractAudioBuffer(source, filename);
-          audioBuffer = extracted.audioBuffer;
-          audioFilename = extracted.audioFilename;
-        } catch (extractErr: any) {
-          throw new Error(`Audio extraction failed: ${extractErr.message}`);
-        }
-      } else {
-        const normalized = await normalizeAudioToMp3IfNeeded(source, filename);
-        audioBuffer = normalized.audioBuffer;
-        audioFilename = normalized.audioFilename;
-      }
+      const [extractedResult, probed] = await Promise.all([
+        isVideoFile(filename)
+          ? extractAudioBuffer(source, filename).catch((extractErr: any) => {
+              throw new Error(`Audio extraction failed: ${extractErr.message}`);
+            })
+          : normalizeAudioToMp3IfNeeded(source, filename),
+        probeMediaDurationSec(source, filename).catch(() => null),
+      ]);
+      const audioBuffer = extractedResult.audioBuffer;
+      const audioFilename = extractedResult.audioFilename;
 
-      const probed = await probeMediaDurationSec(source, filename).catch(() => null);
       const { chunks, estimatedTotalSec } = await splitAudioBufferIntoChunks(audioBuffer, {
         chunkTargetBytes: CHUNK_TARGET_BYTES,
         maxChunks: MAX_CHUNKS,
@@ -109,13 +108,14 @@ async function runProcessVideo(
       });
       const durationSec = probed && probed > 0 ? Math.round(probed) : Math.round(estimatedTotalSec);
 
-      // Persist chunks to R2 so later steps (separate invocations) can fetch them.
-      const chunkKeys: string[] = [];
-      for (let i = 0; i < chunks.length; i++) {
-        const key = `jobs/${jobId}/chunk-${i}.mp3`;
-        await uploadBufferToR2(key, chunks[i].buffer, 'audio/mpeg');
-        chunkKeys.push(key);
-      }
+      // Persist all chunks to R2 in parallel so later steps can fetch them.
+      const chunkKeys = await Promise.all(
+        chunks.map(async (chunk, i) => {
+          const key = `jobs/${jobId}/chunk-${i}.mp3`;
+          await uploadBufferToR2(key, chunk.buffer, 'audio/mpeg');
+          return key;
+        })
+      );
       await updateJob(jobId, {
         durationSec,
         progress: 8,
@@ -125,6 +125,11 @@ async function runProcessVideo(
         chunkKeys,
         offsets: chunks.map((c) => Number(c.startSec.toFixed(2))),
         extractOffsets: chunks.map((c) => Number(c.extractStartSec.toFixed(2))),
+        chunkDurations: chunks.map((c, i) => {
+          const nextStart = i + 1 < chunks.length ? chunks[i + 1].startSec : durationSec;
+          const extractStart = c.extractStartSec;
+          return Math.max(1, Number((nextStart - extractStart).toFixed(2)));
+        }),
         durationSec,
         audioFilename,
       };
@@ -146,12 +151,13 @@ async function runProcessVideo(
       const chunkKey = prep.chunkKeys[i];
       const nominalStart = prep.offsets[i];
       const extractStart = prep.extractOffsets?.[i] ?? nominalStart;
+      const chunkDurationSec = prep.chunkDurations?.[i] ?? (numChunks === 1 ? prep.durationSec : undefined);
       const part = await step.run(`transcribe-chunk-${i}`, async () => {
         const chunkBuffer = await getBufferFromR2(chunkKey);
         if (!chunkBuffer || chunkBuffer.length === 0) {
           throw new Error(`Missing audio chunk ${i + 1}/${numChunks} in storage.`);
         }
-        const result = await transcribeSingleChunk(chunkBuffer, prep.audioFilename, language, config);
+        const result = await transcribeSingleChunk(chunkBuffer, prep.audioFilename, language, config, chunkDurationSec);
         // Re-offset onto the full timeline using extractStart (not nominalStart),
         // then drop words inside the overlap region covered by the previous chunk.
         const words = result.words
@@ -227,29 +233,55 @@ async function runProcessVideo(
       return { candidateCount: candidates.length, duration, prefiltered };
     });
 
-    // ---- Steps: score candidates in single-call batches (carrying circuit hints) ----
+    // ---- Steps: score up to 48 candidates per Inngest step (carrying circuit hints) ----
+    // Consolidating batches cuts cold-start & R2 round-trips ~6x, and short-circuits
+    // straight to finalize the instant all AI providers hit quota/circuit breakers.
     const scoreEntries: Array<[string, CandidateScore]> = [];
     let scoringHints: ScoringCircuitHints | undefined;
-    const numBatches = Math.ceil(merged.candidateCount / SCORE_BATCH_SIZE);
-    for (let b = 0; b < numBatches; b++) {
-      const batchIndex = b;
+    const numSteps = Math.ceil(merged.candidateCount / SCORE_STEP_SIZE);
+    for (let s = 0; s < numSteps; s++) {
+      const stepIndex = s;
       const incomingHints = scoringHints;
-      const stepResult = await step.run(`score-batch-${b}`, async () => {
+      // If both Gemini and Groq already tripped in an earlier step, score the
+      // entire remaining tail in finalize with zero extra Inngest/R2 round-trips.
+      if (incomingHints?.geminiDisabled && incomingHints?.groqDisabled) {
+        break;
+      }
+      const stepResult = await step.run(`score-step-${s}`, async () => {
         const stored = await getBufferFromR2(`jobs/${jobId}/transcript.json`);
         if (!stored) throw new Error('Missing transcript in storage.');
         const { candidates } = JSON.parse(stored.toString('utf-8')) as {
           candidates: CandidateWindow[];
         };
-        const slice = candidates.slice(batchIndex * SCORE_BATCH_SIZE, (batchIndex + 1) * SCORE_BATCH_SIZE);
-        const { scoreMap, hints } = await scoreCandidatesBatchWithHints(slice, language, incomingHints);
-        return { entries: [...scoreMap.entries()], hints };
+        const stepCandidates = candidates.slice(stepIndex * SCORE_STEP_SIZE, (stepIndex + 1) * SCORE_STEP_SIZE);
+        const collected: Array<[string, CandidateScore]> = [];
+        let hints = incomingHints;
+        for (let offset = 0; offset < stepCandidates.length; offset += SCORE_BATCH_SIZE) {
+          const slice = stepCandidates.slice(offset, offset + SCORE_BATCH_SIZE);
+          if (hints?.geminiDisabled && hints?.groqDisabled) {
+            const reason =
+              hints.geminiReason ||
+              (getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY') ? 'api_error' : 'no_api_key');
+            for (const c of slice) {
+              collected.push([c.id, { ...calculateHeuristicScore(c), fallbackReason: reason }]);
+            }
+            continue;
+          }
+          const { scoreMap, hints: nextHints } = await scoreCandidatesBatchWithHints(slice, language, hints);
+          hints = nextHints;
+          collected.push(...scoreMap.entries());
+        }
+        return { entries: collected, hints };
       });
       scoreEntries.push(...stepResult.entries);
       scoringHints = stepResult.hints;
       await updateJob(jobId, {
         status: 'scoring',
-        progress: Math.round(64 + ((b + 1) / Math.max(1, numBatches)) * 26),
-        stageDetail: `Scoring highlights (batch ${b + 1} of ${numBatches})…`,
+        progress: Math.round(64 + ((s + 1) / Math.max(1, numSteps)) * 26),
+        stageDetail:
+          numSteps > 1
+            ? `Scoring highlights (part ${s + 1} of ${numSteps})…`
+            : 'Scoring highlights…',
       });
     }
 
@@ -263,6 +295,17 @@ async function runProcessVideo(
         candidates: CandidateWindow[];
       };
       const scoreMap = new Map<string, CandidateScore>(scoreEntries);
+      // Fill any candidates skipped by early circuit-breaker short-circuiting.
+      if (scoreMap.size < candidates.length) {
+        const reason =
+          scoringHints?.geminiReason ||
+          (getRealEnv('GEMINI_API_KEY') || getRealEnv('GOOGLE_API_KEY') ? 'api_error' : 'no_api_key');
+        for (const c of candidates) {
+          if (!scoreMap.has(c.id)) {
+            scoreMap.set(c.id, { ...calculateHeuristicScore(c), fallbackReason: reason });
+          }
+        }
+      }
       const scoring = buildScoringReport(scoreMap.values());
       // Zero-cost signal fusion (transcript-only here — full audio isn't
       // paged into this step; loudness peaks apply on the inline path).

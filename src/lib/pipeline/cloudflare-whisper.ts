@@ -74,11 +74,12 @@ function getApiToken(): string {
  */
 const CF_SUBCHUNK_BYTES = 1 * 1024 * 1024;
 /** Parallel sub-requests per transcription call (bounds step runtime). */
-const CF_CONCURRENCY = 3;
+const CF_CONCURRENCY = 6;
 
 export async function transcribeWithCloudflare(
   audioBuffer: Buffer | Uint8Array,
-  language?: SourceLanguage
+  language?: SourceLanguage,
+  knownDurationSec?: number
 ): Promise<CloudflareTranscriptionResult> {
   const accountId = getAccountId();
   const apiToken = getApiToken();
@@ -94,6 +95,7 @@ export async function transcribeWithCloudflare(
       chunkTargetBytes: CF_SUBCHUNK_BYTES,
       maxChunks: 500, // 500 × 1 MB ≈ 1000 min at 64kbps — headroom past 180 min
       overlapSec: 3,
+      knownDurationSec: knownDurationSec && knownDurationSec > 0 ? knownDurationSec : undefined,
     });
     pieces = chunks.map((c) => ({ buffer: c.buffer, startSec: c.startSec }));
     console.log(

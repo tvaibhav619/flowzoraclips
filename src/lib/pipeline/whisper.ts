@@ -144,7 +144,8 @@ export async function transcribeSingleChunk(
   audioBuffer: Buffer | Uint8Array,
   filename: string,
   language: SourceLanguage | undefined,
-  config: TranscribeCallConfig
+  config: TranscribeCallConfig,
+  knownDurationSec?: number
 ): Promise<WhisperTranscriptionResult> {
   const { apiKey, endpoint, model } = config;
   const hasBackup = Boolean(apiKey && endpoint && model);
@@ -161,7 +162,7 @@ export async function transcribeSingleChunk(
     // Groq is never contacted first.
     if (isCloudflareWhisperConfigured()) {
       try {
-        const cf = await transcribeWithCloudflare(audioBuffer, language);
+        const cf = await transcribeWithCloudflare(audioBuffer, language, knownDurationSec);
         // Large v3 Turbo returns text + timed segments (word times are
         // interpolated from them in cloudflare-whisper.ts) — but a result
         // with zero words is still unusable for candidates, captions, and
