@@ -5,13 +5,13 @@ import {
   X,
   Copy,
   Check,
-  Sparkles,
   Share2,
   Video,
   FileText,
   MessageSquare,
   Hash,
   Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { CandidateClip, ScriptPreference } from '@/lib/pipeline/types';
 import { SocialCopyResult } from '@/lib/pipeline/social-copy';
@@ -29,15 +29,17 @@ export default function SocialCopyModal({
   clip,
   defaultScriptPreference = 'romanized',
 }: SocialCopyModalProps) {
-  const [activePlatform, setActivePlatform] = useState<'youtube' | 'instagram' | 'linkedin' | 'all'>('youtube');
+  const [activePlatform, setActivePlatform] = useState<'youtube' | 'instagram' | 'linkedin'>('youtube');
   const [scriptPreference, setScriptPreference] = useState<ScriptPreference>(defaultScriptPreference);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [copyData, setCopyData] = useState<SocialCopyResult | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const fetchSocialCopy = async (script: ScriptPreference) => {
     if (!clip) return;
     setLoading(true);
+    setError(null);
 
     try {
       const res = await fetch('/api/pipeline/social-copy', {
@@ -55,9 +57,12 @@ export default function SocialCopyModal({
       const json = await res.json();
       if (json.success && json.copy) {
         setCopyData(json.copy);
+      } else {
+        setError(json.error || 'Could not generate social copy right now.');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to generate social copy:', err);
+      setError(err?.message || 'Failed to reach social copy generator.');
     } finally {
       setLoading(false);
     }
@@ -68,6 +73,15 @@ export default function SocialCopyModal({
       fetchSocialCopy(scriptPreference);
     }
   }, [isOpen, clip, scriptPreference]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !clip) return null;
 
@@ -81,220 +95,204 @@ export default function SocialCopyModal({
     if (!copyData) return '';
     if (activePlatform === 'youtube') return copyData.platformRecommendations.youtubeShorts;
     if (activePlatform === 'instagram') return copyData.platformRecommendations.instagramReels;
-    if (activePlatform === 'linkedin') return copyData.platformRecommendations.linkedInPost;
-    return `${copyData.title}\n\n${copyData.hook}\n\n${copyData.caption}\n\n${copyData.hashtags.join(' ')}`;
+    return copyData.platformRecommendations.linkedInPost;
   };
 
+  const platformLabel =
+    activePlatform === 'youtube'
+      ? 'YouTube Shorts'
+      : activePlatform === 'instagram'
+        ? 'Instagram Reels'
+        : 'LinkedIn Post';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#141416]/50 dark:bg-black/75 backdrop-blur-sm p-3 sm:p-4">
-      <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[28px] border border-[#141416]/[0.08] bg-white dark:border-white/[0.1] dark:bg-[#13131a] p-5 sm:p-7 shadow-[0_32px_80px_-24px_rgba(20,20,22,0.28)] dark:shadow-[0_32px_80px_-24px_rgba(0,0,0,0.85)]">
-        {/* Close Button */}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="social-copy-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[var(--fz-border)] bg-[var(--fz-surface)] p-5 sm:p-7 studio-elevation"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-30 flex h-8 w-8 items-center justify-center rounded-full border border-[#141416]/[0.08] bg-[#F4F4F3] text-[#3C4659] hover:text-[#141416] hover:bg-[#EAEAE7] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#b4b9c7] dark:hover:text-white dark:hover:bg-white/[0.12] transition-colors cursor-pointer"
-          aria-label="Close modal"
+          className="absolute top-4 right-4 z-30 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--fz-border)] bg-[var(--fz-canvas)] text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] hover:border-[var(--fz-border-strong)] transition-colors cursor-pointer"
+          aria-label="Close social copy modal"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        {/* Modal Header */}
-        <div className="flex flex-wrap items-center gap-2.5 pr-10">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#4822A5] dark:bg-[#6d4aff] text-white shrink-0">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <span className="font-bold text-sm tracking-tight text-[#141416] dark:text-white">
-            Social Copy Generator
-          </span>
-          <span className="text-xs font-mono text-[#626B82] dark:text-[#8b91a1] tabular-nums">
-            · Rank #{clip.rank} · {clip.score.compositeScore}/100
-          </span>
+        {/* Header */}
+        <div className="pr-12 border-b border-[var(--fz-border)] pb-4">
+          <p className="text-xs font-mono text-[var(--fz-ink-muted)] tabular-nums">
+            Rank #{clip.rank} · {clip.score.compositeScore}/100
+          </p>
+          <h3
+            id="social-copy-modal-title"
+            className="mt-1 font-display text-xl font-bold text-[var(--fz-ink)] tracking-[-0.02em]"
+          >
+            Social copy &amp; hashtags
+          </h3>
+          <p className="text-xs sm:text-sm text-[var(--fz-ink-muted)] mt-0.5">
+            Ready-to-post titles, hooks, hashtags, and pinned comment prompts.
+          </p>
         </div>
 
-        <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[#141416]/[0.08] dark:border-white/[0.08] pb-4">
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-[#141416] dark:text-white tracking-tight">
-              Ready-to-Post Captions &amp; Hashtags
-            </h3>
-            <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] mt-0.5">
-              Generated with Gemini 2.5 Flash for high short-form retention and click-through rate.
-            </p>
+        {/* Script + Platform controls */}
+        <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Target platform"
+            className="grid grid-cols-3 sm:flex items-center gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)]"
+          >
+            {[
+              { id: 'youtube', label: 'Shorts', Icon: Video },
+              { id: 'instagram', label: 'Reels', Icon: Share2 },
+              { id: 'linkedin', label: 'LinkedIn', Icon: FileText },
+            ].map(({ id, label, Icon }) => {
+              const selected = activePlatform === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActivePlatform(id as 'youtube' | 'instagram' | 'linkedin')}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 min-h-[40px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    selected
+                      ? 'bg-[var(--fz-surface)] text-[var(--fz-ink)] shadow-sm border border-[var(--fz-border)]'
+                      : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] border border-transparent'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Script Toggle */}
-          <div className="flex items-center gap-1 rounded-full bg-[#F4F4F3] dark:bg-[#1b1b26] p-1 border border-[#141416]/[0.08] dark:border-white/[0.09] shrink-0 w-full sm:w-auto">
-            <button
-              onClick={() => setScriptPreference('english')}
-              className={`flex-1 sm:flex-initial rounded-full px-3 py-1.5 sm:py-1 text-xs font-semibold transition-all text-center whitespace-nowrap cursor-pointer ${
-                scriptPreference === 'english'
-                  ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
-                  : 'text-[#3C4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
-              }`}
-            >
-              English
-            </button>
-            <button
-              onClick={() => setScriptPreference('romanized')}
-              className={`flex-1 sm:flex-initial rounded-full px-3 py-1.5 sm:py-1 text-xs font-semibold transition-all text-center whitespace-nowrap cursor-pointer ${
-                scriptPreference === 'romanized'
-                  ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
-                  : 'text-[#3C4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
-              }`}
-            >
-              Romanized
-            </button>
-            <button
-              onClick={() => setScriptPreference('devanagari')}
-              className={`flex-1 sm:flex-initial rounded-full px-3 py-1.5 sm:py-1 text-xs font-semibold transition-all text-center whitespace-nowrap cursor-pointer font-[var(--font-devanagari)] ${
-                scriptPreference === 'devanagari'
-                  ? 'bg-[#4822A5] dark:bg-[#6d4aff] text-white shadow-sm'
-                  : 'text-[#3C4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
-              }`}
-            >
-              हिन्दी
-            </button>
+          <div
+            role="group"
+            aria-label="Caption script"
+            className="grid grid-cols-3 sm:flex items-center gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)]"
+          >
+            {(
+              [
+                { id: 'english', label: 'English' },
+                { id: 'romanized', label: 'Romanized' },
+                { id: 'devanagari', label: 'हिन्दी' },
+              ] as const
+            ).map((opt) => {
+              const active = scriptPreference === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setScriptPreference(opt.id)}
+                  className={`rounded-md px-2.5 min-h-[40px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    opt.id === 'devanagari' ? 'lang-hi' : ''
+                  } ${
+                    active
+                      ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
+                      : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Platform Selector Tabs */}
-        <div className="mt-4 grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
-          <button
-            onClick={() => setActivePlatform('youtube')}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all min-h-[38px] cursor-pointer whitespace-nowrap ${
-              activePlatform === 'youtube'
-                ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
-                : 'bg-[#F4F4F3] text-[#3C4659] hover:text-[#141416] border border-[#141416]/[0.08] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:text-white dark:border-white/[0.09]'
-            }`}
-          >
-            <Video className="h-3.5 w-3.5 shrink-0" />
-            <span>YouTube<span className="hidden xs:inline"> Shorts</span></span>
-          </button>
-          <button
-            onClick={() => setActivePlatform('instagram')}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all min-h-[38px] cursor-pointer whitespace-nowrap ${
-              activePlatform === 'instagram'
-                ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
-                : 'bg-[#F4F4F3] text-[#3C4659] hover:text-[#141416] border border-[#141416]/[0.08] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:text-white dark:border-white/[0.09]'
-            }`}
-          >
-            <Share2 className="h-3.5 w-3.5 shrink-0" />
-            <span>Instagram<span className="hidden xs:inline"> Reels</span></span>
-          </button>
-          <button
-            onClick={() => setActivePlatform('linkedin')}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all min-h-[38px] cursor-pointer whitespace-nowrap ${
-              activePlatform === 'linkedin'
-                ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
-                : 'bg-[#F4F4F3] text-[#3C4659] hover:text-[#141416] border border-[#141416]/[0.08] dark:bg-[#1b1b26] dark:text-[#b4b9c7] dark:hover:text-white dark:border-white/[0.09]'
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5 shrink-0" />
-            <span>LinkedIn<span className="hidden xs:inline"> Post</span></span>
-          </button>
-        </div>
-
-        {/* Content Body */}
+        {/* Body */}
         {loading ? (
-          <div className="my-12 flex flex-col items-center justify-center text-center">
-            <Loader2 className="h-7 w-7 animate-spin text-[#4822A5] dark:text-[#a78bfa] mb-3" />
-            <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7]">Generating social copy with Gemini 2.5 Flash...</p>
+          <div className="my-12 flex flex-col items-center justify-center text-center" role="status">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--fz-accent)] mb-3" aria-hidden="true" />
+            <p className="text-sm text-[var(--fz-ink-muted)]">Generating copy for {platformLabel}...</p>
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-[var(--fz-danger)]/35 bg-[var(--fz-danger-soft)] p-4 flex items-start gap-2.5"
+          >
+            <AlertTriangle className="h-4 w-4 text-[var(--fz-danger)] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-2">
+              <p className="text-sm text-[var(--fz-ink)]">{error}</p>
+              <button
+                type="button"
+                onClick={() => fetchSocialCopy(scriptPreference)}
+                className="rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-3.5 min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
           </div>
         ) : copyData ? (
-          <div className="mt-5 space-y-4">
-            {/* Quick 1-Click Complete Platform Block */}
-            <div className="relative rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-4">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-xs font-bold tracking-tight text-[#4822A5] dark:text-[#c4b5fd]">
-                  Full formatted copy · {activePlatform.toUpperCase()}
+          <div className="mt-5 space-y-5">
+            <div className="rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-4">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <span className="text-xs font-semibold text-[var(--fz-ink)]">
+                  Full copy · {platformLabel}
                 </span>
                 <button
+                  type="button"
                   onClick={() => handleCopy(currentPlatformText(), 'platform')}
-                  className="flex items-center gap-1.5 rounded-full bg-[#4822A5] dark:bg-[#6d4aff] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#3A1A87] dark:hover:bg-[#7c5cfa] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fz-accent)] px-3.5 min-h-[40px] text-xs font-semibold text-[var(--fz-accent-ink)] hover:bg-[var(--fz-accent-hover)] transition-colors cursor-pointer"
                 >
                   {copiedField === 'platform' ? (
                     <>
-                      <Check className="h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Copy all</span>
                     </>
                   )}
                 </button>
               </div>
-              <pre className="text-xs text-[#141416] dark:text-[#e4e6ed] whitespace-pre-wrap font-sans leading-relaxed bg-white dark:bg-[#101018] p-3.5 rounded-xl border border-[#141416]/[0.08] dark:border-white/[0.08]">
+              <pre className="text-sm text-[var(--fz-ink)] whitespace-pre-wrap font-sans leading-relaxed">
                 {currentPlatformText()}
               </pre>
             </div>
 
-            {/* Individual Modular Elements */}
-            <div className="grid grid-cols-1 gap-3">
-              {/* Title */}
-              <div className="rounded-2xl border border-[#141416]/[0.08] bg-[#F4F4F3]/60 dark:border-white/[0.08] dark:bg-[#181822] p-3.5">
-                <div className="flex items-center justify-between text-xs text-[#3C4659] dark:text-[#b4b9c7] mb-1">
-                  <span className="font-semibold text-[#141416] dark:text-white">Title / Headline</span>
+            <div className="divide-y divide-[var(--fz-border)] border-y border-[var(--fz-border)]">
+              {[
+                { key: 'title', label: 'Title / Headline', value: copyData.title, icon: null },
+                { key: 'hook', label: 'Opening hook', value: copyData.hook, icon: null },
+                { key: 'hashtags', label: 'Hashtags', value: copyData.hashtags.join(' '), icon: Hash, mono: true },
+                { key: 'pinned', label: 'Pinned comment prompt', value: copyData.pinnedComment, icon: MessageSquare },
+              ].map((item) => (
+                <div key={item.key} className="py-3.5 flex items-start justify-between gap-4">
+                  <div className="min-w-0 space-y-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--fz-ink-muted)]">
+                      {item.icon && <item.icon className="h-3.5 w-3.5" aria-hidden="true" />}
+                      {item.label}
+                    </span>
+                    <p
+                      className={`text-sm text-[var(--fz-ink)] leading-relaxed break-words ${
+                        item.mono ? 'font-mono text-xs' : ''
+                      }`}
+                    >
+                      {item.value}
+                    </p>
+                  </div>
                   <button
-                    onClick={() => handleCopy(copyData.title, 'title')}
-                    className="text-[#4822A5] dark:text-[#a78bfa] hover:underline flex items-center gap-1 text-xs font-medium cursor-pointer"
+                    type="button"
+                    onClick={() => handleCopy(item.value, item.key)}
+                    aria-label={`Copy ${item.label}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--fz-border)] bg-[var(--fz-surface)] px-3 min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:border-[var(--fz-accent)] hover:text-[var(--fz-accent)] transition-colors cursor-pointer"
                   >
-                    {copiedField === 'title' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedField === 'title' ? 'Copied' : 'Copy'}</span>
+                    {copiedField === item.key ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span>{copiedField === item.key ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
-                <p className="text-xs font-semibold text-[#141416] dark:text-[#f4f4f5]">{copyData.title}</p>
-              </div>
-
-              {/* Hook */}
-              <div className="rounded-2xl border border-[#141416]/[0.08] bg-[#F4F4F3]/60 dark:border-white/[0.08] dark:bg-[#181822] p-3.5">
-                <div className="flex items-center justify-between text-xs text-[#3C4659] dark:text-[#b4b9c7] mb-1">
-                  <span className="font-semibold text-[#141416] dark:text-white">Opening Hook (First 3 Seconds)</span>
-                  <button
-                    onClick={() => handleCopy(copyData.hook, 'hook')}
-                    className="text-[#4822A5] dark:text-[#a78bfa] hover:underline flex items-center gap-1 text-xs font-medium cursor-pointer"
-                  >
-                    {copiedField === 'hook' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedField === 'hook' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] italic">&ldquo;{copyData.hook}&rdquo;</p>
-              </div>
-
-              {/* Hashtags */}
-              <div className="rounded-2xl border border-[#141416]/[0.08] bg-[#F4F4F3]/60 dark:border-white/[0.08] dark:bg-[#181822] p-3.5">
-                <div className="flex items-center justify-between text-xs text-[#3C4659] dark:text-[#b4b9c7] mb-1.5">
-                  <span className="font-semibold text-[#141416] dark:text-white flex items-center gap-1">
-                    <Hash className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa]" /> Trending Hashtags
-                  </span>
-                  <button
-                    onClick={() => handleCopy(copyData.hashtags.join(' '), 'hashtags')}
-                    className="text-[#4822A5] dark:text-[#a78bfa] hover:underline flex items-center gap-1 text-xs font-medium cursor-pointer"
-                  >
-                    {copiedField === 'hashtags' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedField === 'hashtags' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] font-mono leading-relaxed">
-                  {copyData.hashtags.join('  ')}
-                </p>
-              </div>
-
-              {/* Pinned Comment */}
-              <div className="rounded-2xl border border-[#141416]/[0.08] bg-[#F4F4F3]/60 dark:border-white/[0.08] dark:bg-[#181822] p-3.5">
-                <div className="flex items-center justify-between text-xs text-[#3C4659] dark:text-[#b4b9c7] mb-1">
-                  <span className="font-semibold text-[#141416] dark:text-white flex items-center gap-1">
-                    <MessageSquare className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa]" /> Pinned Comment Question
-                  </span>
-                  <button
-                    onClick={() => handleCopy(copyData.pinnedComment, 'pinned')}
-                    className="text-[#4822A5] dark:text-[#a78bfa] hover:underline flex items-center gap-1 text-xs font-medium cursor-pointer"
-                  >
-                    {copiedField === 'pinned' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    <span>{copiedField === 'pinned' ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7]">{copyData.pinnedComment}</p>
-              </div>
+              ))}
             </div>
           </div>
         ) : null}

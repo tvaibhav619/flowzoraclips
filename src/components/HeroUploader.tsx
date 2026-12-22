@@ -11,7 +11,10 @@ import {
   Loader2,
   ChevronDown,
   X,
-  Sparkles,
+  FileAudio,
+  FileVideo,
+  RotateCcw,
+  FileText,
 } from 'lucide-react';
 import { CandidateClip, AspectRatio, SourceLanguage } from '@/lib/pipeline/types';
 import ClipVideoPreview from '@/components/ClipVideoPreview';
@@ -26,11 +29,36 @@ interface NaiveClip {
   cutMidSentence: boolean;
 }
 
+const PIPELINE_STAGES = [
+  { id: 'upload', label: 'Upload' },
+  { id: 'extract', label: 'Audio' },
+  { id: 'transcribe', label: 'Transcribe' },
+  { id: 'score', label: 'Score' },
+  { id: 'rank', label: 'Rank' },
+] as const;
+
 function providerLabel(provider: string): string {
   if (provider === 'cloudflare') return 'Cloudflare Workers AI';
   if (provider === 'openai') return 'OpenAI Whisper';
   if (provider === 'mixed') return 'Cloudflare + Groq fallback';
   return 'Groq Whisper';
+}
+
+function formatDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function inferStageIndex(statusMessage: string, uploadProgress: number | null): number {
+  const msg = statusMessage.toLowerCase();
+  if (uploadProgress !== null || msg.includes('upload') || msg.includes('cloud storage') || msg.includes('preparing')) return 0;
+  if (msg.includes('extract') || msg.includes('audio ready')) return 1;
+  if (msg.includes('transcrib') || msg.includes('filler')) return 2;
+  if (msg.includes('scor') || msg.includes('snapping') || msg.includes('gemini')) return 3;
+  if (msg.includes('rank') || msg.includes('final')) return 4;
+  return 0;
 }
 
 export default function HeroUploader() {
@@ -55,6 +83,7 @@ export default function HeroUploader() {
       setSourceMediaType(isVideo ? 'video' : 'audio');
       setSourceVideoKey('');
       setSourceDurationSec(null);
+      setErrorMessage(null);
 
       let cancelled = false;
       const probeEl = document.createElement(isAudio ? 'audio' : 'video');
@@ -95,6 +124,7 @@ export default function HeroUploader() {
 
   const [rankedClips, setRankedClips] = useState<CandidateClip[]>([]);
   const [naiveClips, setNaiveClips] = useState<NaiveClip[]>([]);
+  const [highlightedClipId, setHighlightedClipId] = useState<string | null>(null);
   const [previewClip, setPreviewClip] = useState<CandidateClip | null>(null);
   const [socialCopyClip, setSocialCopyClip] = useState<CandidateClip | null>(null);
   const [stats, setStats] = useState({
@@ -134,7 +164,7 @@ export default function HeroUploader() {
       }
 
       if (!selectedFile) {
-        setErrorMessage('Please select a video or audio file to upload before extracting clips.');
+        setErrorMessage('Select a video or audio file first before extracting clips.');
         setIsProcessing(false);
         return;
       }
@@ -196,7 +226,7 @@ export default function HeroUploader() {
               if (evt.lengthComputable) {
                 const pct = Math.round((evt.loaded / evt.total) * 100);
                 setUploadProgress(pct);
-                setStatusMessage(`Uploading media (${fileSizeMB.toFixed(1)} MB): ${pct}%...`);
+                setStatusMessage(`Uploading media (${fileSizeMB.toFixed(1)} MB): ${pct}%`);
               }
             };
             xhr.onload = () => {
@@ -241,7 +271,7 @@ export default function HeroUploader() {
           setTimeout(() => setStatusMessage('Scoring Hook, Coherence, Emotion & Trend via Gemini...'), 1100),
         ];
       } else {
-        setStatusMessage('Starting background processing job…');
+        setStatusMessage('Starting background processing job...');
       }
 
       let res: Response;
@@ -327,7 +357,7 @@ export default function HeroUploader() {
           const job = pollJson.job;
           if (job) {
             const pct = typeof job.progress === 'number' ? ` (${job.progress}%)` : '';
-            setStatusMessage(`${job.stageDetail || 'Processing in background…'}${pct}`);
+            setStatusMessage(`${job.stageDetail || 'Processing in background...'}${pct}`);
           }
           if (pollJson.data) {
             json = pollJson;
@@ -370,6 +400,7 @@ export default function HeroUploader() {
         const scoring = json.scoring || d.scoring;
         setScoringNotice(scoring?.degraded && scoring?.message ? scoring.message : null);
         setShowResults(true);
+        setViewMode('flowzora');
 
         if (json.sourceVideoKey) {
           setSourceVideoKey(json.sourceVideoKey);
@@ -515,171 +546,299 @@ export default function HeroUploader() {
     }
   };
 
+  const activeStageIndex = inferStageIndex(statusMessage, uploadProgress);
+
+  const jumpToClip = (clipId: string) => {
+    setHighlightedClipId(clipId);
+    const el = document.getElementById(`clip-card-${clipId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    setTimeout(() => {
+      setHighlightedClipId((curr) => (curr === clipId ? null : curr));
+    }, 1800);
+  };
+
   return (
-    <div id="app" className="w-full max-w-4xl mx-auto">
-      {/* Vizard-inspired elevated composer card */}
-      <div className="studio-composer-shadow rounded-[28px] border border-[#141416]/[0.08] bg-white/95 dark:border-white/[0.1] dark:bg-[#13131a]/92 backdrop-blur-md p-4 sm:p-6 transition-colors duration-200">
-        {/* Top Row: Clean Controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-4 border-b border-[#141416]/[0.08] dark:border-white/[0.08]">
-          <div className="flex items-center gap-2 text-[#141416] dark:text-white">
-            <Upload className="h-4 w-4 text-[#4822a5] dark:text-[#a78bfa]" />
-            <span className="text-sm font-semibold tracking-[-0.01em]">
-              Upload a podcast or video
-            </span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="relative">
-              <label htmlFor="language-select" className="sr-only">
-                Source Language
-              </label>
-              <select
-                id="language-select"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
-                className="w-full appearance-none rounded-full border border-[#141416]/[0.12] bg-[#f4f4f3]/70 pl-3.5 pr-8 py-1.5 text-xs font-medium text-[#141416] hover:border-[#4822a5]/40 focus:border-[#4822a5] focus:outline-none dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-[#f4f4f5] dark:hover:border-[#a78bfa]/50 dark:focus:border-[#a78bfa] transition-colors cursor-pointer min-h-[36px]"
-              >
-                <option value="auto">Language: Auto-detect</option>
-                <option value="english">Language: English</option>
-                <option value="hinglish">Language: Hinglish</option>
-                <option value="hindi">Language: Hindi</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6b6e75] dark:text-[#8b91a1]" />
-            </div>
-
-            <div className="relative">
-              <label htmlFor="ratio-select" className="sr-only">
-                Aspect Ratio
-              </label>
-              <select
-                id="ratio-select"
-                value={aspectRatio}
-                onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
-                className="w-full appearance-none rounded-full border border-[#141416]/[0.12] bg-[#f4f4f3]/70 pl-3.5 pr-8 py-1.5 text-xs font-medium text-[#141416] hover:border-[#4822a5]/40 focus:border-[#4822a5] focus:outline-none dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-[#f4f4f5] dark:hover:border-[#a78bfa]/50 dark:focus:border-[#a78bfa] transition-colors cursor-pointer min-h-[36px]"
-              >
-                <option value="9:16">9:16 · Reels &amp; Shorts</option>
-                <option value="1:1">1:1 · Square Post</option>
-                <option value="16:9">16:9 · Landscape</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#6b6e75] dark:text-[#8b91a1]" />
-            </div>
-          </div>
-        </div>
-
-        {/* Dropzone */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            if (e.dataTransfer.files?.[0]) {
-              setSelectedFile(e.dataTransfer.files[0]);
-            }
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          className={`relative mt-4 rounded-2xl border border-dashed transition-all duration-150 px-5 py-8 sm:py-10 text-center cursor-pointer group ${
-            isDragging
-              ? 'border-[#4822a5] bg-[#f2edff] scale-[1.005] dark:border-[#a78bfa] dark:bg-[#231942]'
-              : selectedFile
-                ? 'border-[#4822a5]/40 bg-[#f9f7ff] dark:border-[#a78bfa]/45 dark:bg-[#1a1628]'
-                : 'border-[#4822a5]/25 bg-[#fbfaff] hover:border-[#4822a5]/50 hover:bg-[#f5f1ff] dark:border-[#a78bfa]/25 dark:bg-[#171722] dark:hover:border-[#a78bfa]/55 dark:hover:bg-[#1e1a2e]'
-          }`}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/ogg,audio/flac,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac"
-            onChange={(e) => {
-              if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+    <div id="app" className="w-full max-w-5xl mx-auto">
+      {/* Studio Uploader Workbench — single elevation, hairline borders */}
+      <div className="studio-elevation rounded-2xl border border-[var(--fz-border)] bg-[var(--fz-surface)] p-5 sm:p-7 transition-colors duration-200">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-6 lg:gap-8 items-stretch">
+          {/* Left Column: File Dropzone */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
             }}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
-            aria-label="Choose video or audio file"
-          />
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#4822a5]/[0.08] text-[#4822a5] dark:bg-[#7c5cfa]/20 dark:text-[#c4b5fd] group-hover:scale-105 transition-transform pointer-events-none">
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              if (e.dataTransfer.files?.[0]) {
+                setSelectedFile(e.dataTransfer.files[0]);
+              }
+            }}
+            className={`relative flex flex-col items-center justify-center rounded-xl border border-dashed transition-colors duration-150 px-5 py-8 sm:py-10 text-center min-h-[220px] focus-within:ring-2 focus-within:ring-[var(--fz-accent)] focus-within:ring-offset-2 focus-within:ring-offset-[var(--fz-surface)] ${
+              isDragging
+                ? 'border-[var(--fz-accent)] bg-[var(--fz-accent-soft)]'
+                : selectedFile
+                  ? 'border-[var(--fz-accent)]/60 bg-[var(--fz-accent-soft)]'
+                  : 'border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] hover:border-[var(--fz-accent)]/60 hover:bg-[var(--fz-surface-subtle)]'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              id="media-file-input"
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/x-msvideo,audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/ogg,audio/flac,.mp4,.mov,.m4v,.webm,.mkv,.avi,.mp3,.wav,.m4a,.ogg,.flac"
+              onChange={(e) => {
+                if (e.target.files?.[0]) setSelectedFile(e.target.files[0]);
+              }}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+              aria-label="Choose video or audio file"
+            />
+
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--fz-surface)] border border-[var(--fz-border)] text-[var(--fz-accent)] pointer-events-none">
+              {selectedFile ? (
+                sourceMediaType === 'audio' ? (
+                  <FileAudio className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <FileVideo className="h-5 w-5" aria-hidden="true" />
+                )
+              ) : (
+                <Upload className="h-5 w-5" aria-hidden="true" />
+              )}
+            </div>
+
             {selectedFile ? (
-              <CheckCircle2 className="h-5 w-5" />
+              <div className="mt-4 max-w-full pointer-events-none">
+                <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--fz-ink)]">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--fz-success)] shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[300px] sm:max-w-[380px]">{selectedFile.name}</span>
+                </p>
+                <p className="mt-1 font-mono text-xs text-[var(--fz-ink-muted)] tabular-nums">
+                  {(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
+                  {sourceDurationSec !== null && (
+                    <> · {Math.floor(sourceDurationSec / 60)}m {Math.round(sourceDurationSec % 60)}s</>
+                  )}
+                  {' · '}
+                  {sourceMediaType === 'video' ? 'Video' : 'Audio'}
+                </p>
+              </div>
             ) : (
-              <Upload className="h-5 w-5" />
+              <div className="mt-4 pointer-events-none">
+                <p className="text-[15px] font-semibold text-[var(--fz-ink)]">
+                  Drop your episode here, or{' '}
+                  <span className="text-[var(--fz-accent)] underline underline-offset-4 whitespace-nowrap">
+                    browse files
+                  </span>
+                </p>
+                <p className="mt-1.5 text-xs text-[var(--fz-ink-muted)]">
+                  MP4, MOV, WebM, MKV, MP3, WAV, M4A · Up to 500 MB and 3 hours
+                </p>
+              </div>
+            )}
+
+            {selectedFile && (
+              <div className="mt-5 flex items-center justify-center gap-2 z-30 relative">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center justify-center rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-4 min-h-[44px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  Change file
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    setErrorMessage(null);
+                  }}
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] text-[var(--fz-ink-muted)] hover:text-[var(--fz-danger)] hover:border-[var(--fz-danger)]/50 active:scale-95 transition-all cursor-pointer"
+                  aria-label={`Remove ${selectedFile.name}`}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            {uploadProgress !== null && (
+              <div className="mt-5 w-full max-w-sm mx-auto pointer-events-none">
+                <div className="flex justify-between text-xs text-[var(--fz-ink-body)] mb-1.5 font-mono tabular-nums">
+                  <span>Uploading media</span>
+                  <span className="font-semibold text-[var(--fz-ink)]">{uploadProgress}%</span>
+                </div>
+                <div className="w-full bg-[var(--fz-border)] rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-[var(--fz-accent)] h-2 transition-all duration-150 rounded-full"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
             )}
           </div>
-          <p className="mt-3.5 text-sm font-medium text-[#141416] dark:text-[#f4f4f5] pointer-events-none">
-            {selectedFile ? (
-              <span>
-                {selectedFile.name}{' '}
-                <span className="font-mono text-xs text-[#6b6e75] dark:text-[#8b91a1] tabular-nums">
-                  ({(selectedFile.size / (1024 * 1024)).toFixed(1)} MB
-                  {sourceDurationSec !== null && (
-                    <> · {(sourceDurationSec / 60).toFixed(1)} min</>
-                  )}
-                  )
-                </span>
-              </span>
-            ) : (
-              <>
-                Drop your video or audio file here, or{' '}
-                <span className="text-[#4822a5] dark:text-[#a78bfa] underline underline-offset-4">
-                  browse files
-                </span>
-              </>
-            )}
-          </p>
-          <p className="mt-1 text-xs text-[#6b6e75] dark:text-[#8b91a1] pointer-events-none">
-            MP4, MOV, WebM, MKV, MP3, WAV, M4A · Up to 3 hours
-          </p>
 
-          {selectedFile && (
-            <div
-              className="mt-4 flex items-center justify-center gap-2 z-30 relative"
-              onClick={(e) => e.stopPropagation()}
-            >
+          {/* Right Column: Visible Labeled Settings & Primary CTA */}
+          <div className="flex flex-col justify-between gap-5 lg:border-l lg:border-[var(--fz-border)] lg:pl-8">
+            <div className="space-y-4">
+              <div>
+                <label
+                  htmlFor="language-select"
+                  className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
+                >
+                  Spoken language
+                </label>
+                <div className="relative">
+                  <select
+                    id="language-select"
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
+                    className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3.5 pr-10 min-h-[44px] text-sm font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                  >
+                    <option value="auto">Auto-detect language</option>
+                    <option value="english">English</option>
+                    <option value="hinglish">Hinglish (code-switched)</option>
+                    <option value="hindi">Hindi</option>
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-[var(--fz-ink-muted)]">
+                  Word-level timestamps with bilingual filler detection.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ratio-select"
+                  className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
+                >
+                  Export format
+                </label>
+                <div className="relative">
+                  <select
+                    id="ratio-select"
+                    value={aspectRatio}
+                    onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
+                    className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3.5 pr-10 min-h-[44px] text-sm font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                  >
+                    <option value="9:16">9:16 · Reels, Shorts &amp; TikTok</option>
+                    <option value="1:1">1:1 · Square Feed Post</option>
+                    <option value="16:9">16:9 · Landscape YouTube</option>
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-[var(--fz-ink-muted)]">
+                  Active speaker tracking with clean slide fallback.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="rounded-full border border-[#141416]/15 bg-white px-4 py-1.5 text-xs font-medium text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#232330] dark:text-white dark:hover:bg-[#2c2c3c] transition-colors cursor-pointer"
+                onClick={handleRunPipeline}
+                disabled={isProcessing}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--fz-accent)] hover:bg-[var(--fz-accent-hover)] px-6 min-h-[48px] text-[15px] font-semibold text-[var(--fz-accent-ink)] active:scale-[0.99] transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
-                Change file
+                {isProcessing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>Processing episode...</span>
+                  </>
+                ) : (
+                  <span>Get clips for free</span>
+                )}
               </button>
-              <button
-                type="button"
-                onClick={() => setSelectedFile(null)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#141416]/15 bg-white text-[#6b6e75] hover:text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#232330] dark:text-[#b4b9c7] dark:hover:text-white dark:hover:bg-[#2c2c3c] transition-colors cursor-pointer"
-                aria-label="Remove selected file"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
+              <p className="text-xs text-[var(--fz-ink-muted)] text-center leading-relaxed text-balance">
+                Ranked best-first · Up to 90s each · No card required
+              </p>
             </div>
-          )}
-
-          {uploadProgress !== null && (
-            <div className="mt-4 w-full max-w-md mx-auto pointer-events-none">
-              <div className="flex justify-between text-xs text-[#3c4659] dark:text-[#b4b9c7] mb-1 font-mono tabular-nums">
-                <span>Uploading…</span>
-                <span className="font-semibold text-[#141416] dark:text-white">{uploadProgress}%</span>
-              </div>
-              <div className="w-full bg-[#4822a5]/10 dark:bg-white/[0.1] rounded-full h-1.5 overflow-hidden">
-                <div
-                  className="bg-[#4822a5] dark:bg-[#7c5cfa] h-1.5 transition-all duration-150 rounded-full"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            </div>
-          )}
+          </div>
         </div>
 
-        {/* Error Banner */}
+        {/* Live Processing Step Tracker */}
+        {isProcessing && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-6 border-t border-[var(--fz-border)] pt-5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--fz-ink)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--fz-accent)] shrink-0" aria-hidden="true" />
+                <span>{statusMessage || 'Starting pipeline...'}</span>
+              </span>
+              <span className="font-mono text-xs text-[var(--fz-ink-muted)] tabular-nums">
+                Step {activeStageIndex + 1} of {PIPELINE_STAGES.length}
+              </span>
+            </div>
+            <ol className="grid grid-cols-5 gap-2" aria-label="Pipeline progress">
+              {PIPELINE_STAGES.map((stage, idx) => {
+                const done = idx < activeStageIndex;
+                const current = idx === activeStageIndex;
+                return (
+                  <li key={stage.id} className="space-y-1.5">
+                    <div
+                      className={`h-1.5 rounded-full transition-colors duration-200 ${
+                        done
+                          ? 'bg-[var(--fz-accent)]'
+                          : current
+                            ? 'bg-[var(--fz-accent)]/60'
+                            : 'bg-[var(--fz-border)]'
+                      }`}
+                    />
+                    <span
+                      className={`block text-[11px] font-medium truncate ${
+                        done || current ? 'text-[var(--fz-ink)]' : 'text-[var(--fz-ink-muted)]'
+                      }`}
+                    >
+                      {stage.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
+
+        {/* Error Banner with Dismiss & Retry */}
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 rounded-2xl border border-[#b91c1c]/20 bg-[#fef2f2] dark:border-[#ef4444]/30 dark:bg-[#2a1215] p-4 flex items-start gap-2.5"
+            className="mt-5 rounded-xl border border-[var(--fz-danger)]/35 bg-[var(--fz-danger-soft)] p-4 flex items-start justify-between gap-3"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#b91c1c] dark:text-[#f87171]" />
-            <p className="text-xs font-medium text-[#7f1d1d] dark:text-[#fecaca] break-words leading-relaxed">
-              {errorMessage}
-            </p>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[var(--fz-danger)]" aria-hidden="true" />
+              <div className="space-y-2 min-w-0">
+                <p className="text-sm font-medium text-[var(--fz-ink)] break-words leading-relaxed">
+                  {errorMessage}
+                </p>
+                {selectedFile && !isProcessing && (
+                  <button
+                    type="button"
+                    onClick={handleRunPipeline}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-3.5 min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Try again</span>
+                  </button>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMessage(null)}
+              aria-label="Dismiss error message"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] hover:bg-[var(--fz-surface)]/70 transition-colors cursor-pointer -mr-2 -mt-2"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         )}
 
@@ -687,279 +846,297 @@ export default function HeroUploader() {
         {scoringNotice && !errorMessage && (
           <div
             role="status"
-            className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-950/40 p-3.5 flex items-start gap-2.5"
+            className="mt-5 rounded-xl border border-[var(--fz-warning)]/35 bg-[var(--fz-warning-soft)] p-4 flex items-start gap-2.5"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-            <p className="text-xs font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[var(--fz-warning)]" aria-hidden="true" />
+            <p className="text-xs sm:text-sm font-medium text-[var(--fz-ink)] leading-relaxed">
+              <strong className="font-semibold">Fallback scoring active: </strong>
               {scoringNotice}
             </p>
           </div>
         )}
 
-        {/* Action Row */}
-        <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-[#6b6e75] dark:text-[#8b91a1] text-center sm:text-left">
-            {statusMessage ? (
-              <span className="inline-flex items-center gap-2 font-medium text-[#4822a5] dark:text-[#a78bfa]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>{statusMessage}</span>
-              </span>
-            ) : showResults ? (
-              <span className="tabular-nums">
-                {stats.words} words · {stats.duration}s · {stats.fillersCount} fillers flagged · {stats.dedupedCount} overlaps removed · via {providerLabel(transcriptionProvider)}
-              </span>
-            ) : (
-              <span>Every qualifying clip ranked best-first · AI subtitles · Scene-aware 9:16 crop</span>
-            )}
+        {/* Quiet Stats Strip when Results Are Shown */}
+        {showResults && !isProcessing && (
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--fz-border)] pt-4 text-xs text-[var(--fz-ink-muted)] font-mono tabular-nums">
+            <span className="font-semibold text-[var(--fz-ink)]">{rankedClips.length} clips ranked</span>
+            <span aria-hidden="true">·</span>
+            <span>{stats.words.toLocaleString()} words</span>
+            <span aria-hidden="true">·</span>
+            <span>{formatDuration(stats.duration)} total</span>
+            <span aria-hidden="true">·</span>
+            <span>{stats.fillersCount} fillers flagged</span>
+            <span aria-hidden="true">·</span>
+            <span>{stats.dedupedCount} overlaps removed</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-sans">via {providerLabel(transcriptionProvider)}</span>
           </div>
-
-          <button
-            type="button"
-            onClick={handleRunPipeline}
-            disabled={isProcessing}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-[#4822a5] hover:bg-[#3a1a87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] px-7 py-3 text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4822a5]/50 dark:focus-visible:ring-[#a78bfa]/60 disabled:opacity-55 cursor-pointer whitespace-nowrap shrink-0 min-h-[44px]"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Processing…</span>
-              </>
-            ) : (
-              <span>Get clips for free</span>
-            )}
-          </button>
-        </div>
+        )}
 
         {/* Results Workspace */}
         {showResults && (
-          <div className="mt-8 border-t border-[#141416]/[0.08] dark:border-white/[0.08] pt-8">
+          <div className="mt-6 border-t border-[var(--fz-border)] pt-7">
             <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#141416] dark:text-white">
-                  Extracted Highlights
+                <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--fz-ink)]">
+                  Extracted highlights
                 </h2>
-                <p className="text-xs text-[#6b6e75] dark:text-[#8b91a1] mt-0.5">
-                  Compare semantic sentence-snapped clips against fixed 60-second timer cuts
+                <p className="text-xs sm:text-sm text-[var(--fz-ink-muted)] mt-0.5">
+                  Compare sentence-snapped clips against rigid 60-second timer cuts.
                 </p>
               </div>
 
-              <div className="inline-flex items-center rounded-full bg-[#f4f4f3] dark:bg-[#1b1b26] p-1 border border-[#141416]/[0.08] dark:border-white/[0.09]">
+              <div
+                role="tablist"
+                aria-label="Clip comparison view"
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)] w-full sm:w-auto"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'flowzora'}
                   onClick={() => setViewMode('flowzora')}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial rounded-md px-3.5 min-h-[40px] text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     viewMode === 'flowzora'
-                      ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
-                      : 'text-[#3c4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
+                      ? 'bg-[var(--fz-surface)] text-[var(--fz-ink)] shadow-sm border border-[var(--fz-border)]'
+                      : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] border border-transparent'
                   }`}
                 >
-                  FLOWZORA (Semantic)
+                  Semantic ranked
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'naive'}
                   onClick={() => setViewMode('naive')}
-                  className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 min-h-[40px] text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     viewMode === 'naive'
-                      ? 'bg-[#141416] text-white dark:bg-white dark:text-[#0b0b10]'
-                      : 'text-[#3c4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white'
+                      ? 'bg-[var(--fz-surface)] text-[var(--fz-ink)] shadow-sm border border-[var(--fz-border)]'
+                      : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] border border-transparent'
                   }`}
                 >
-                  <SplitSquareVertical className="h-3 w-3" />
-                  Fixed 60s cuts
+                  <SplitSquareVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Fixed 60s cuts</span>
                 </button>
               </div>
             </div>
 
             {viewMode === 'flowzora' && (
               <div>
-                {/* Waveform Timeline */}
-                <div className="mb-6 rounded-2xl border border-[#141416]/[0.08] bg-[#f8f7fc] dark:border-white/[0.08] dark:bg-[#181824] p-4">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-xs mb-2.5">
-                    <span className="font-semibold text-[#141416] dark:text-white tabular-nums">
-                      Full Source Audio ({stats.duration}s)
+                {/* Interactive Episode Timeline */}
+                <div className="mb-7 rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs mb-3">
+                    <span className="font-semibold text-[var(--fz-ink)] tabular-nums">
+                      Episode timeline ({formatDuration(stats.duration)})
                     </span>
-                    <span className="font-medium text-[#4822a5] dark:text-[#a78bfa] tabular-nums">
-                      {rankedClips.length} quality-gated highlights
+                    <span className="text-[var(--fz-ink-muted)]">
+                      Select a marker to jump to that clip
                     </span>
                   </div>
 
-                  <div className="relative h-10 w-full rounded-xl bg-white dark:bg-[#101018] border border-[#141416]/[0.06] dark:border-white/[0.08] overflow-hidden flex items-center px-1">
-                    <div className="flex items-center gap-0.5 w-full h-6 opacity-35 dark:opacity-45">
-                      {Array.from({ length: 90 }).map((_, i) => (
+                  <div className="relative h-12 w-full rounded-lg bg-[var(--fz-surface)] border border-[var(--fz-border)] overflow-hidden flex items-center px-1">
+                    <div aria-hidden="true" className="flex items-center gap-0.5 w-full h-7 opacity-25">
+                      {Array.from({ length: 96 }).map((_, i) => (
                         <div
                           key={i}
-                          className="w-1 bg-[#9b6ef3] rounded-full"
-                          style={{ height: `${20 + ((i * 17) % 80)}%` }}
+                          className="flex-1 bg-[var(--fz-ink-muted)] rounded-sm"
+                          style={{ height: `${20 + ((i * 19) % 80)}%` }}
                         />
                       ))}
                     </div>
 
                     {rankedClips.map((clip, i) => {
-                      const leftPercent = Math.min(90, Math.max(2, (clip.startTime / Math.max(1, stats.duration)) * 100));
-                      const widthPercent = Math.min(30, Math.max(8, (clip.duration / Math.max(1, stats.duration)) * 100));
-                      const colors = [
-                        'bg-[#4822a5] text-white',
-                        'bg-[#6d44cf] text-white',
-                        'bg-[#8b5cf6] text-white',
-                        'bg-[#a78bfa] text-[#141416]',
-                      ];
+                      const leftPercent = Math.min(92, Math.max(0.5, (clip.startTime / Math.max(1, stats.duration)) * 100));
+                      const widthPercent = Math.min(28, Math.max(5.5, (clip.duration / Math.max(1, stats.duration)) * 100));
+                      const isTop = i === 0;
                       return (
-                        <div
+                        <button
                           key={clip.id}
-                          className={`absolute h-7 rounded-md flex items-center justify-center text-[10px] font-semibold font-mono tabular-nums ${colors[i % colors.length]}`}
+                          type="button"
+                          onClick={() => jumpToClip(clip.id)}
+                          className={`absolute h-9 rounded-md flex items-center justify-center text-[11px] font-semibold font-mono tabular-nums transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer ${
+                            isTop
+                              ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
+                              : 'bg-[var(--fz-ink)]/85 text-[var(--fz-canvas)] hover:bg-[var(--fz-accent)] hover:text-[var(--fz-accent-ink)]'
+                          }`}
                           style={{ left: `${leftPercent}%`, width: `${widthPercent}%` }}
-                          title={`Rank #${clip.rank}: ${clip.startTime}s - ${clip.endTime}s (Score: ${clip.score.compositeScore})`}
+                          aria-label={`Jump to Rank ${clip.rank}, ${formatDuration(clip.startTime)} to ${formatDuration(clip.endTime)}, score ${clip.score.compositeScore} out of 100`}
+                          title={`#${clip.rank} (${formatDuration(clip.startTime)}–${formatDuration(clip.endTime)}) · Score ${clip.score.compositeScore}`}
                         >
                           #{clip.rank}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-[#6b6e75] dark:text-[#8b91a1] font-mono tabular-nums">
-                    <span>00:00</span>
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-[var(--fz-ink-muted)] font-mono tabular-nums">
+                    <span>0:00</span>
                     <span className="hidden sm:inline font-sans">Snapped to natural sentence boundaries</span>
-                    <span>{stats.duration}s</span>
+                    <span>{formatDuration(stats.duration)}</span>
                   </div>
                 </div>
 
                 {/* Ranked Clip Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {rankedClips.map((clip) => (
-                    <article
-                      key={clip.id}
-                      className="flex flex-col justify-between rounded-2xl border border-[#141416]/[0.08] bg-[#fbfbfa] dark:border-white/[0.09] dark:bg-[#181822] p-5 transition-colors hover:border-[#4822a5]/30 dark:hover:border-[#a78bfa]/40"
-                    >
-                      <div>
-                        <div className="flex items-baseline justify-between gap-2 mb-2">
-                          <span className="font-mono text-xs font-semibold text-[#4822a5] dark:text-[#a78bfa] tabular-nums">
-                            Rank #{clip.rank} · {clip.startTime}s–{clip.endTime}s ({clip.duration}s)
-                          </span>
-                          <span className="font-mono text-sm font-semibold text-[#141416] dark:text-white tabular-nums">
-                            {clip.score.compositeScore}/100
-                          </span>
+                  {rankedClips.map((clip) => {
+                    const isHighlighted = highlightedClipId === clip.id;
+                    const dims = [
+                      { label: 'Hook', val: clip.score.dimensions.hookStrength },
+                      { label: 'Coherence', val: clip.score.dimensions.standaloneCoherence },
+                      { label: 'Emotion', val: clip.score.dimensions.emotionalPayoff },
+                      { label: 'Trend', val: clip.score.dimensions.topicTrendAlignment },
+                    ];
+                    return (
+                      <article
+                        key={clip.id}
+                        id={`clip-card-${clip.id}`}
+                        className={`flex flex-col justify-between rounded-xl border p-5 transition-colors duration-200 bg-[var(--fz-canvas)] ${
+                          isHighlighted
+                            ? 'border-[var(--fz-accent)] ring-2 ring-[var(--fz-accent)]/30'
+                            : 'border-[var(--fz-border)] hover:border-[var(--fz-border-strong)]'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-[var(--fz-border)]">
+                            <span className="font-mono text-xs font-semibold text-[var(--fz-ink)] tabular-nums">
+                              Rank #{clip.rank}
+                              <span className="text-[var(--fz-ink-muted)] font-normal">
+                                {' · '}
+                                {formatDuration(clip.startTime)}–{formatDuration(clip.endTime)} ({clip.duration}s)
+                              </span>
+                            </span>
+                            <span className="font-mono text-base font-bold text-[var(--fz-accent)] tabular-nums">
+                              {clip.score.compositeScore}/100
+                            </span>
+                          </div>
+
+                          {/* 4-Dimension Score Breakdown (hairline rows, zero nested card) */}
+                          <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-2.5 text-xs">
+                            {dims.map((d) => (
+                              <div key={d.label} className="space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <dt className="text-[var(--fz-ink-muted)]">{d.label}</dt>
+                                  <dd className="font-mono font-semibold text-[var(--fz-ink)] tabular-nums">
+                                    {d.val}/10
+                                  </dd>
+                                </div>
+                                <div className="h-1 w-full rounded-full bg-[var(--fz-border)] overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-[var(--fz-accent)]"
+                                    style={{ width: `${Math.min(100, Math.max(0, d.val * 10))}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </dl>
+
+                          <p className="mt-4 text-xs sm:text-[13px] text-[var(--fz-ink)] leading-relaxed font-medium">
+                            {clip.score.reasoning}
+                          </p>
+
+                          <p className="mt-2 text-xs text-[var(--fz-ink-body)] leading-relaxed line-clamp-3 italic">
+                            &ldquo;{clip.transcriptSnippet}&rdquo;
+                          </p>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 rounded-xl bg-white dark:bg-[#12121a] border border-[#141416]/[0.06] dark:border-white/[0.07] p-3 text-xs font-mono tabular-nums">
-                          <div className="flex justify-between">
-                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Hook</span>
-                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.hookStrength}/10</span>
+                        <div className="mt-4 pt-3.5 border-t border-[var(--fz-border)] space-y-3">
+                          {/* Accessible Trim Controls */}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-[var(--fz-ink-muted)]">Trim bounds</span>
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => handleNudge(clip.id, 'start', -1)}
+                                aria-label={`Move start of clip ${clip.rank} back 1 second`}
+                                className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2.5 min-h-[36px] text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-95 transition-all cursor-pointer"
+                              >
+                                Start -1s
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleNudge(clip.id, 'start', 1)}
+                                aria-label={`Move start of clip ${clip.rank} forward 1 second`}
+                                className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2.5 min-h-[36px] text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-95 transition-all cursor-pointer"
+                              >
+                                Start +1s
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleNudge(clip.id, 'end', -1)}
+                                aria-label={`Move end of clip ${clip.rank} back 1 second`}
+                                className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2.5 min-h-[36px] text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-95 transition-all cursor-pointer"
+                              >
+                                End -1s
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleNudge(clip.id, 'end', 1)}
+                                aria-label={`Move end of clip ${clip.rank} forward 1 second`}
+                                className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2.5 min-h-[36px] text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-95 transition-all cursor-pointer"
+                              >
+                                End +1s
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Coherence</span>
-                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.standaloneCoherence}/10</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Emotion</span>
-                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.emotionalPayoff}/10</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#6b6e75] dark:text-[#8b91a1]">Trend</span>
-                            <span className="font-semibold text-[#141416] dark:text-white">{clip.score.dimensions.topicTrendAlignment}/10</span>
-                          </div>
-                        </div>
 
-                        <p className="mt-3 text-xs italic text-[#4822a5] bg-[#f2edff]/60 dark:text-[#d8b4fe] dark:bg-[#6d28d9]/20 rounded-lg px-3 py-2">
-                          “{clip.score.reasoning}”
-                        </p>
-
-                        <p className="mt-2.5 text-xs text-[#3c4659] dark:text-[#b4b9c7] leading-relaxed line-clamp-3">
-                          “{clip.transcriptSnippet}”
-                        </p>
-                      </div>
-
-                      <div className="mt-4 pt-3 border-t border-[#141416]/[0.08] dark:border-white/[0.08]">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
-                          <span className="text-[#6b6e75] dark:text-[#8b91a1]">Trim</span>
-                          <div className="flex flex-wrap items-center gap-1 font-mono text-[11px]">
+                          <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => handleNudge(clip.id, 'start', -1)}
-                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
+                              onClick={() => setPreviewClip(clip)}
+                              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--fz-accent)] hover:bg-[var(--fz-accent-hover)] px-3 min-h-[44px] text-xs font-semibold text-[var(--fz-accent-ink)] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                             >
-                              -1s
+                              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                              <span>Preview {aspectRatio}</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleNudge(clip.id, 'start', 1)}
-                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
+                              onClick={() => setSocialCopyClip(clip)}
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-3.5 min-h-[44px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                              aria-label={`Generate social copy for clip ${clip.rank}`}
                             >
-                              +1s
+                              <FileText className="h-3.5 w-3.5 text-[var(--fz-ink-muted)]" aria-hidden="true" />
+                              <span>Copy</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleNudge(clip.id, 'end', -1)}
-                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
+                              onClick={() => handleExportClip(clip)}
+                              disabled={exportingClipId === clip.id}
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-3.5 min-h-[44px] text-xs font-semibold text-[var(--fz-ink)] hover:border-[var(--fz-accent)] hover:text-[var(--fz-accent)] active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                              aria-label={`Export clip ${clip.rank} as MP4`}
                             >
-                              End -1s
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleNudge(clip.id, 'end', 1)}
-                              className="rounded-full border border-[#141416]/[0.12] bg-white px-2.5 py-1 hover:bg-[#f4f4f3] text-[#141416] dark:border-white/[0.12] dark:bg-[#22222f] dark:text-[#e4e6ed] dark:hover:bg-[#2c2c3d] cursor-pointer"
-                            >
-                              End +1s
+                              {exportingClipId === clip.id ? (
+                                <>
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--fz-accent)]" aria-hidden="true" />
+                                  <span className="font-mono text-[11px] tabular-nums">
+                                    {exportProgress !== null ? `${exportProgress}%` : '...'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Export</span>
+                                </>
+                              )}
                             </button>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewClip(clip)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4822a5] py-2 text-xs font-medium text-white hover:bg-[#3a1a87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] transition-colors cursor-pointer min-h-[38px]"
-                          >
-                            <Play className="h-3 w-3 fill-white" />
-                            <span>Preview ({aspectRatio})</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSocialCopyClip(clip)}
-                            className="inline-flex items-center justify-center gap-1 rounded-full border border-[#141416]/[0.14] bg-white px-3.5 py-2 text-xs font-medium text-[#141416] hover:bg-[#f4f4f3] dark:border-white/[0.14] dark:bg-[#22222f] dark:text-white dark:hover:bg-[#2c2c3d] transition-colors cursor-pointer min-h-[38px]"
-                            title="Generate social copy"
-                          >
-                            <Sparkles className="h-3.5 w-3.5 text-[#4822a5] dark:text-[#a78bfa]" />
-                            <span className="hidden xs:inline">Copy</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleExportClip(clip)}
-                            disabled={exportingClipId === clip.id}
-                            className="inline-flex items-center justify-center gap-1 rounded-full border border-[#141416]/[0.14] bg-white px-3.5 py-2 text-xs font-medium text-[#141416] hover:border-[#4822a5] hover:text-[#4822a5] dark:border-white/[0.14] dark:bg-[#22222f] dark:text-white dark:hover:border-[#a78bfa] dark:hover:text-[#c4b5fd] transition-colors min-h-[38px] cursor-pointer disabled:opacity-60"
-                            title="Download 9:16 vertical MP4"
-                          >
-                            {exportingClipId === clip.id ? (
-                              <>
-                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#4822a5] dark:text-[#a78bfa]" />
-                                <span className="font-mono text-[11px] tabular-nums">
-                                  {exportProgress !== null ? `${exportProgress}%` : '…'}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Download className="h-3.5 w-3.5" />
-                                <span className="hidden xs:inline">Export</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+                      </article>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {viewMode === 'naive' && (
-              <div className="rounded-2xl border border-[#b91c1c]/20 bg-[#fef2f2]/60 dark:border-[#ef4444]/30 dark:bg-[#241215] p-6">
+              <div className="rounded-xl border border-[var(--fz-danger)]/30 bg-[var(--fz-danger-soft)] p-5 sm:p-6">
                 <div className="flex items-start gap-3 mb-5">
-                  <AlertTriangle className="h-5 w-5 text-[#b91c1c] dark:text-[#f87171] shrink-0 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-[var(--fz-danger)] shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <h3 className="text-sm font-semibold text-[#141416] dark:text-white">
-                      The problem with fixed 60-second chunking
+                    <h3 className="text-sm font-semibold text-[var(--fz-ink)]">
+                      Why rigid 60-second timer slicing falls short
                     </h3>
-                    <p className="text-xs text-[#3c4659] dark:text-[#cbd5e1] mt-1 leading-relaxed">
-                      Basic tools slice recordings on strict timer intervals without analyzing sentences or pauses, chopping words in half and leaving thoughts unfinished.
+                    <p className="text-xs sm:text-sm text-[var(--fz-ink-body)] mt-1 leading-relaxed">
+                      Basic clippers cut recordings at fixed timestamps without checking sentences or pauses, chopping words in half and leaving thoughts unfinished.
                     </p>
                   </div>
                 </div>
@@ -968,18 +1145,18 @@ export default function HeroUploader() {
                   {naiveClips.map((nc) => (
                     <div
                       key={nc.id}
-                      className="rounded-xl border border-[#b91c1c]/15 bg-white dark:border-[#ef4444]/25 dark:bg-[#181014] p-3.5 text-xs"
+                      className="rounded-lg border border-[var(--fz-danger)]/20 bg-[var(--fz-surface)] p-4 text-xs"
                     >
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#b91c1c] dark:text-[#f87171] tabular-nums mb-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-[var(--fz-danger)] tabular-nums mb-1.5">
                         <span>Fixed 60s</span>
-                        <span>{nc.startTime}s–{nc.endTime}s</span>
+                        <span>{formatDuration(nc.startTime)}–{formatDuration(nc.endTime)}</span>
                       </div>
-                      <p className="text-[#3c4659] dark:text-[#cbd5e1] line-clamp-3 italic">
-                        “{nc.textSnippet}”
+                      <p className="text-[var(--fz-ink-body)] line-clamp-3 italic leading-relaxed">
+                        &ldquo;{nc.textSnippet}&rdquo;
                       </p>
                       {nc.cutMidSentence && (
-                        <p className="mt-2 text-[11px] font-medium text-[#b91c1c] dark:text-[#f87171]">
-                          Cuts mid-sentence
+                        <p className="mt-2 text-[11px] font-semibold text-[var(--fz-danger)]">
+                          Cut mid-sentence
                         </p>
                       )}
                     </div>

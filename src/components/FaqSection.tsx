@@ -7,12 +7,12 @@ const FAQS = [
   {
     question: 'How does FLOWZORA Clips work?',
     answer:
-      'Drop a long-form video or audio file (MP4, MOV, MP3, WAV). The pipeline transcribes speech with word-level timestamps using Cloudflare Whisper Turbo (with automatic Groq backup), snaps segments to natural sentence boundaries, scores candidates across four dimensions with Google Gemini and audio-signal evidence, and reframes the best 10 moments into vertical clips with animated subtitles.',
+      'Drop a long-form video or audio file (MP4, MOV, MP3, WAV). The pipeline transcribes speech with word-level timestamps using Cloudflare Whisper Turbo (with automatic Groq backup), snaps segments to natural sentence boundaries, scores candidates across four dimensions with Google Gemini and audio-signal evidence, and reframes every qualifying moment into vertical clips with animated subtitles.',
   },
   {
     question: 'What kind of videos are supported?',
     answer:
-      'Podcasts, sit-down interviews, educational talks, webinars, tutorials, commentaries, tech discussions, and conversational video formats. Direct uploads support MP4, MOV, MP3, and WAV files.',
+      'Podcasts, sit-down interviews, educational talks, webinars, tutorials, commentaries, tech discussions, and conversational video formats. Direct uploads support MP4, MOV, WebM, MKV, MP3, WAV, and M4A up to 500 MB and 3 hours.',
   },
   {
     question: 'What languages are supported?',
@@ -27,7 +27,7 @@ const FAQS = [
   {
     question: 'How is FLOWZORA Clips different from fixed-interval clippers?',
     answer:
-      'Basic tools slice recordings on a rigid timer (0:00–1:00, 1:00–2:00), chopping words and thoughts in half. FLOWZORA Clips snaps every clip to complete sentence boundaries and removes overlapping duplicates before ranking the top moments.',
+      'Basic tools slice recordings on a rigid timer (0:00–1:00, 1:00–2:00), chopping words and thoughts in half. FLOWZORA Clips snaps every clip to complete sentence boundaries and removes overlapping duplicates before ranking the best moments.',
   },
   {
     question: 'Can it reframe slides, screen shares, and b-roll?',
@@ -42,12 +42,12 @@ const FAQS = [
   {
     question: 'How many clips do I get and how long are they?',
     answer:
-      'Up to 10 top-ranked clips per video, each between 15 and 90 seconds. Shorter recordings with fewer strong moments return fewer clips rather than filler.',
+      'There is no fixed clip-count cap. You receive every qualifying, deduplicated moment ranked best-first, each lasting up to 90 seconds and snapped cleanly to sentence boundaries.',
   },
   {
     question: 'What happens when a free API quota runs out?',
     answer:
-      'The pipeline fails over automatically: Cloudflare Whisper hands off to Groq Whisper for transcription, and Gemini scoring hands off to Groq LLM so ranking keeps working without interruption. You can inspect estimated headroom in the daily quota disclosure above.',
+      'The pipeline fails over automatically: Cloudflare Whisper hands off to Groq Whisper (splitting long audio into smaller overlapping sub-chunks), and Gemini scoring hands off to Groq LLM so ranking keeps working without interruption.',
   },
 ];
 
@@ -57,33 +57,39 @@ export default function FaqSection() {
   return (
     <section
       id="faq"
-      className="relative border-t border-[#141416]/[0.06] dark:border-white/[0.07] bg-[#f4f4f3] dark:bg-[#0b0b10] py-20 sm:py-28 scroll-mt-16 transition-colors duration-200"
+      className="border-t border-[var(--fz-border)] bg-[var(--fz-canvas)] py-20 sm:py-24 scroll-mt-16 transition-colors duration-200"
     >
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
-        <h2 className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.035em] text-[#141416] dark:text-white text-center">
-          Questions
+        <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--fz-ink)] text-center">
+          Frequently asked questions
         </h2>
 
-        <div className="mt-12 divide-y divide-[#141416]/[0.1] dark:divide-white/[0.1] border-y border-[#141416]/[0.1] dark:border-white/[0.1]">
+        <div className="mt-10 divide-y divide-[var(--fz-border)] border-y border-[var(--fz-border)]">
           {FAQS.map((faq, idx) => {
             const isOpen = openIndex === idx;
+            const panelId = `faq-panel-${idx}`;
             return (
               <div key={faq.question}>
                 <button
                   type="button"
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-6 py-5 text-left text-[15px] sm:text-base font-medium text-[#141416] dark:text-[#f4f4f5] hover:text-[#4822a5] dark:hover:text-[#a78bfa] transition-colors cursor-pointer min-h-[56px]"
+                  aria-controls={panelId}
+                  className="flex w-full items-center justify-between gap-6 py-5 text-left text-[15px] sm:text-base font-semibold text-[var(--fz-ink)] hover:text-[var(--fz-accent)] transition-colors cursor-pointer min-h-[56px]"
                 >
                   <span>{faq.question}</span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-[#6b6e75] dark:text-[#8b91a1] transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-[#4822a5] dark:text-[#a78bfa]' : ''
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-[var(--fz-ink-muted)] transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[var(--fz-accent)]' : ''
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <p className="pb-5 pr-8 text-sm leading-relaxed text-[#3c4659] dark:text-[#b4b9c7]">
+                  <p
+                    id={panelId}
+                    className="pb-5 pr-8 text-sm sm:text-[15px] leading-relaxed text-[var(--fz-ink-body)]"
+                  >
                     {faq.answer}
                   </p>
                 )}

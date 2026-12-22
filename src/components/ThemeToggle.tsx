@@ -10,7 +10,7 @@ function applyTheme(theme: 'light' | 'dark') {
   document.documentElement.classList.toggle('dark', isDark);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', isDark ? '#0b0b10' : '#f4f4f3');
+    meta.setAttribute('content', isDark ? '#0a0b10' : '#f8f8fa');
   }
 }
 
@@ -50,12 +50,12 @@ export default function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={mounted && theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       title={mounted && theme === 'dark' ? 'Light mode' : 'Dark mode'}
-      className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-[#141416]/12 bg-white/75 text-[#3c4659] transition-colors hover:border-[#141416]/25 hover:bg-white hover:text-[#141416] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4822a5]/45 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-[#d4d8e2] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.11] dark:hover:text-white dark:focus-visible:ring-[#a78bfa]/50 cursor-pointer"
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--fz-border)] bg-[var(--fz-surface)] text-[var(--fz-ink-body)] transition-colors duration-150 hover:border-[var(--fz-border-strong)] hover:text-[var(--fz-ink)] active:scale-95 cursor-pointer"
     >
       {mounted && theme === 'dark' ? (
-        <Sun className="h-4 w-4" aria-hidden="true" />
+        <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
       ) : (
-        <Moon className="h-4 w-4" aria-hidden="true" />
+        <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
       )}
     </button>
   );

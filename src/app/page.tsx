@@ -17,59 +17,64 @@ export default function HomePage() {
     <>
       <Navbar />
 
-      <main className="flex-1">
-        {/* Hero Section: Atmospheric pastel wash + inline clipping composer */}
-        <section className="vizard-hero-mesh relative pt-10 pb-20 sm:pt-16 sm:pb-24 px-4 sm:px-6 overflow-x-clip">
-          <div className="mx-auto max-w-5xl">
-            <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-11">
-              <h1 className="font-display text-[2.35rem] sm:text-6xl lg:text-[4.4rem] font-bold tracking-[-0.03em] text-[#141416] dark:text-white leading-[1.06] text-balance">
+      <main id="main-content" className="flex-1">
+        {/* Hero Section: Broadcast Studio Workbench front-and-center above the fold */}
+        <section className="relative pt-10 pb-16 sm:pt-14 sm:pb-24 px-4 sm:px-6 overflow-x-clip">
+          <div
+            aria-hidden="true"
+            className="studio-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[560px]"
+          />
+
+          <div className="relative mx-auto max-w-5xl">
+            <div className="max-w-3xl mx-auto text-center mb-8 sm:mb-10">
+              <h1 className="font-display text-[2.25rem] sm:text-5xl lg:text-[3.75rem] font-bold tracking-[-0.03em] text-[var(--fz-ink)] leading-[1.08] text-balance">
                 Turn long podcasts into{' '}
-                <span className="vizard-gradient-text">ranked clips.</span>
+                <span className="text-[var(--fz-accent)]">ranked vertical clips.</span>
               </h1>
-              <p className="mt-4 sm:mt-5 text-[15px] sm:text-lg text-[#3c4659] dark:text-[#b4b9c7] max-w-2xl mx-auto leading-relaxed text-balance">
-                Free during public beta, no sign-in required. Sentence-snapped highlights, transparent 4-dimension scoring, and scene-aware 9:16 vertical reframing for English, Hindi, and Hinglish.
+              <p className="mt-4 text-[15px] sm:text-[17px] text-[var(--fz-ink-body)] max-w-2xl mx-auto leading-relaxed text-balance">
+                Free during public beta with no sign-in required. Sentence-snapped highlights, transparent 4-dimension scoring, and scene-aware 9:16 reframing for English, Hindi, and Hinglish.
               </p>
             </div>
 
-            {/* Functional Tool Front-and-Center */}
+            {/* Interactive Studio Uploader Workbench */}
             <HeroUploader />
           </div>
         </section>
 
-        {/* Made with FLOWZORA Clips Showcase */}
+        {/* Showcase Gallery: Source episode -> vertical clips */}
         <ShowcaseGallery />
 
-        {/* Interactive Step-by-Step Pipeline Explainer */}
+        {/* Interactive Pipeline Workflow */}
         <HowItWorks />
 
-        {/* Transparent 4D Scoring Matrix */}
+        {/* Transparent 4-Dimension Scoring Rubric */}
         <ScoringExplainer />
 
-        {/* Quiet Collapsible Daily API Quota Estimate */}
+        {/* Collapsible Daily API Quota Estimate */}
         <UsageTracker />
 
         {/* Hairline Accordion FAQ */}
         <FaqSection />
 
-        {/* Bottom Editorial CTA Band */}
-        <section className="vizard-cta-wash border-t border-[#141416]/[0.06] dark:border-white/[0.07] py-20 sm:py-28 px-4 sm:px-6">
+        {/* Bottom Editorial Call-to-Action Band */}
+        <section className="border-t border-[var(--fz-border)] bg-[var(--fz-surface)] py-20 sm:py-24 px-4 sm:px-6 transition-colors duration-200">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.025em] text-[#141416] dark:text-white text-balance">
-              What are we clipping today?
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--fz-ink)] text-balance">
+              Ready to clip your next episode?
             </h2>
-            <p className="mt-3 text-sm sm:text-base text-[#3c4659] dark:text-[#b4b9c7] max-w-xl mx-auto text-balance">
-              Drop a podcast, interview, or talk show and get up to 10 scored vertical clips ready to post.
+            <p className="mt-3 text-sm sm:text-base text-[var(--fz-ink-body)] max-w-xl mx-auto leading-relaxed text-balance">
+              Upload a podcast, interview, or talk show and get every qualifying moment ranked best-first with animated subtitles and clean vertical framing.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/#app"
-                className="inline-flex items-center justify-center rounded-full bg-[#4822a5] px-7 py-3 text-sm font-medium text-white hover:bg-[#3a1a87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] transition-colors min-h-[46px]"
+                className="inline-flex items-center justify-center rounded-lg bg-[var(--fz-accent)] px-6 min-h-[46px] text-sm font-semibold text-[var(--fz-accent-ink)] hover:bg-[var(--fz-accent-hover)] active:scale-[0.98] transition-all duration-150"
               >
-                Clip a long video
+                Upload a video
               </Link>
               <Link
                 href="/#showcase"
-                className="inline-flex items-center justify-center rounded-full border border-[#141416]/16 bg-white/80 px-7 py-3 text-sm font-medium text-[#141416] hover:bg-white dark:border-white/[0.15] dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.12] transition-colors min-h-[46px]"
+                className="inline-flex items-center justify-center rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-6 min-h-[46px] text-sm font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] active:scale-[0.98] transition-all duration-150"
               >
                 Explore examples
               </Link>

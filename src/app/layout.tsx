@@ -6,7 +6,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#f4f4f3',
+  themeColor: '#f8f8fa',
 };
 
 const GOOGLE_FONTS_HREF =
@@ -14,9 +14,9 @@ const GOOGLE_FONTS_HREF =
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://flowzoraclips.com'),
-  title: 'FLOWZORA Clips — AI Highlight Clipping for Hindi, Hinglish & English Creators',
+  title: 'FLOWZORA Clips — Ranked Vertical Clips for Hindi, Hinglish & English Creators',
   description:
-    'Turn long podcasts and talk shows into ranked, ready-to-post 9:16 vertical clips. Genuine Hindi/Hinglish transcription accuracy with multi-dimensional transparent scoring.',
+    'Turn long podcasts and talk shows into ranked, ready-to-post 9:16 vertical clips. Genuine Hindi/Hinglish transcription accuracy with transparent 4-dimension scoring.',
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     apple: '/favicon.svg',
   },
   openGraph: {
-    title: 'FLOWZORA Clips — AI Highlight Clipping for Hindi & Hinglish Creators',
+    title: 'FLOWZORA Clips — Ranked Vertical Clips for Hindi & Hinglish Creators',
     description:
       'Turn long podcasts into ranked, ready-to-post 9:16 vertical clips. Transparent 4-dimension scoring, scene-aware reframing, and dual-script captions.',
     url: 'https://flowzoraclips.com',
@@ -43,14 +43,14 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'FLOWZORA Clips — AI Highlight Clipping for Hindi & Hinglish Creators',
+    title: 'FLOWZORA Clips — Ranked Vertical Clips for Hindi & Hinglish Creators',
     description:
       'Turn long podcasts into ranked, ready-to-post 9:16 vertical clips. Transparent 4-dimension scoring and scene-aware reframing.',
     images: ['/og-image.png'],
   },
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('flowzora_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0b0b10');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('flowzora_theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#0a0b10');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -65,7 +65,13 @@ export default function RootLayout({
         <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="bg-[#f4f4f3] text-[#141416] dark:bg-[#0b0b10] dark:text-[#f4f4f5] font-sans antialiased selection:bg-[#4822a5]/15 selection:text-[#141416] dark:selection:bg-[#a78bfa]/30 dark:selection:text-white relative min-h-screen transition-colors duration-200">
+      <body className="bg-[var(--fz-canvas)] text-[var(--fz-ink)] font-sans antialiased relative min-h-screen transition-colors duration-200">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-[var(--fz-accent)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--fz-accent-ink)] focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
         <GlobalAmbientBackground />
         <div className="relative z-10 flex min-h-screen flex-col">{children}</div>
       </body>

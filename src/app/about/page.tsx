@@ -3,154 +3,160 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
-import { Sparkles, ArrowLeft, Cpu, Globe, Users, Shield, Target, Award } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'About Us — FLOWZORA Clips',
   description:
-    'Learn about FLOWZORA Clips, our mission to empower bilingual Hindi, Hinglish, and English creators with genuine transcription accuracy and transparent AI highlight ranking.',
+    'Learn about FLOWZORA Clips, our mission to equip bilingual Hindi, Hinglish, and English creators with genuine transcription accuracy and transparent highlight ranking.',
   alternates: {
     canonical: 'https://flowzoraclips.com/about',
   },
 };
+
+const PILLARS = [
+  {
+    index: '01',
+    title: 'Semantic Boundary Snapping',
+    body: 'We never cut audio on a rigid clock timer. Candidate windows up to 90 seconds snap dynamically to conversational pauses and complete grammatical sentences so thoughts are never clipped mid-word.',
+  },
+  {
+    index: '02',
+    title: 'Transparent 4D Scoring',
+    body: 'Rather than an opaque “89% Viral” label, Google Gemini (with automatic Groq LLM backup) evaluates every segment across Hook Strength, Standalone Coherence, Emotional Payoff, and Topic-Trend Alignment with plain reasoning.',
+  },
+  {
+    index: '03',
+    title: 'Bilingual Phonetic Accuracy',
+    body: 'Built for real Hindi and code-switched Hinglish conversations alongside English, with dual-script subtitle support in both native Devanagari (देवनागरी) and Romanized Latin script.',
+  },
+  {
+    index: '04',
+    title: 'Scene-Aware 9:16 Reframe',
+    body: 'Active speakers stay centered in vertical video. When presentations, screen shares, or b-roll cutaways appear, framing falls back gracefully to center-crop instead of jittering.',
+  },
+];
 
 export default function AboutPage() {
   return (
     <>
       <Navbar />
 
-      <main className="flex-1 py-12 sm:py-20 px-4 sm:px-6">
+      <main id="main-content" className="flex-1 py-12 sm:py-20 px-4 sm:px-6 bg-[var(--fz-canvas)]">
         <div className="mx-auto max-w-4xl">
-          {/* Breadcrumb & Back */}
           <div className="mb-8">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3C4659] hover:text-[#141416] dark:text-[#b4b9c7] dark:hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[var(--fz-ink-body)] hover:text-[var(--fz-accent)] transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Back to Clips Tool</span>
             </Link>
           </div>
 
-          {/* Page Header */}
-          <div className="border-b border-[#141416]/[0.08] dark:border-white/[0.09] pb-8">
-            <p className="text-xs font-mono text-[#4822A5] dark:text-[#a78bfa] mb-3 tracking-tight">
-              Publisher &amp; company overview
-            </p>
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
+          <header className="border-b border-[var(--fz-border)] pb-8">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[var(--fz-ink)] text-balance">
               About FLOWZORA Clips
             </h1>
-            <p className="mt-3 text-sm sm:text-base text-[#3C4659] dark:text-[#b4b9c7] max-w-2xl leading-relaxed">
-              We build intelligent media engineering tools that turn long-form podcasts and talk shows into ranked, ready-to-post vertical short clips without manual scrubbing.
+            <p className="mt-4 text-base sm:text-lg text-[var(--fz-ink-body)] max-w-2xl leading-relaxed">
+              Intelligent media tools built to turn long-form podcasts and talk shows into ranked, ready-to-post vertical clips without manual scrubbing.
             </p>
-          </div>
+          </header>
 
-          {/* Document Content */}
-          <div className="mt-10 space-y-12 text-xs sm:text-sm text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
-            {/* Section 1: The Problem & Origin */}
+          <div className="mt-10 space-y-14 text-[15px] text-[var(--fz-ink-body)] leading-relaxed">
             <section className="space-y-4">
-              <h2 className="text-lg sm:text-xl font-bold text-[#141416] dark:text-white tracking-tight">
-                Our Mission &amp; Origin
+              <h2 className="font-display text-2xl font-bold text-[var(--fz-ink)] tracking-[-0.02em]">
+                Our mission &amp; origin
               </h2>
               <p>
-                <strong className="text-[#141416] dark:text-white">FLOWZORA Clips</strong> is an applied product initiative by <strong className="text-[#141416] dark:text-white">FLOWZORA</strong>, an artificial intelligence consulting and systems engineering practice based in India.
+                <strong className="text-[var(--fz-ink)]">FLOWZORA Clips</strong> is built by{' '}
+                <strong className="text-[var(--fz-ink)]">FLOWZORA</strong>, an applied AI consulting and systems engineering practice based in India.
               </p>
               <p>
-                As podcasting exploded across India and global bilingual diaspora communities, solo creators, talk-show producers, and startup founders faced an acute bottleneck: existing automated video clipping platforms were engineered predominantly for monolingual English content.
+                As podcasting grew across India and global bilingual communities, solo creators and talk-show producers ran into the same bottleneck: automated clipping tools were designed mainly for monolingual English recordings and rigid timer cuts.
               </p>
-              <p>
-                When fed genuine Hindi or code-switched Hinglish conversations, generic tools suffered from:
-              </p>
-              <ul className="list-disc list-inside space-y-1.5 pl-2 text-[#3C4659] dark:text-[#b4b9c7]">
-                <li><strong className="text-[#141416] dark:text-white">Acoustic &amp; Vocabulary Breakdowns:</strong> 30% to 50% Word Error Rate (WER) spikes on colloquial code-switched phrasing, resulting in phonetic gibberish.</li>
-                <li><strong className="text-[#141416] dark:text-white">Naive Fixed-Interval Cuts:</strong> Regional tools slicing audio at arbitrary 60-second timer intervals (0:00–1:00, 1:00–2:00) rather than respecting natural semantic sentence or topic boundaries.</li>
-                <li><strong className="text-[#141416] dark:text-white">Face-Only Reframing Glitches:</strong> Tools that snap violently to empty chairs or jitter uncomfortably when guests switch to presentation slides or screen shares.</li>
-                <li><strong className="text-[#141416] dark:text-white">Broken Devanagari Typography:</strong> Font rendering engines that butcher native Hindi halant and conjunct ligatures (संयुक्ताक्षर).</li>
+              <ul className="space-y-2.5 pl-5 list-disc marker:text-[var(--fz-accent)]">
+                <li>
+                  <strong className="text-[var(--fz-ink)]">Code-switching breakdowns:</strong> high word-error rates on everyday Hindi and Hinglish speech.
+                </li>
+                <li>
+                  <strong className="text-[var(--fz-ink)]">Fixed-interval slicing:</strong> chopping recordings on rigid 60-second marks instead of complete thoughts.
+                </li>
+                <li>
+                  <strong className="text-[var(--fz-ink)]">Face-only reframing glitches:</strong> jumping violently when a clip cuts to slides or b-roll.
+                </li>
+                <li>
+                  <strong className="text-[var(--fz-ink)]">Broken Devanagari captions:</strong> poor font shaping for conjunct ligatures (संयुक्ताक्षर).
+                </li>
               </ul>
-              <p>
-                We built FLOWZORA Clips from the ground up to solve these exact acoustic, semantic, and computer vision challenges.
-              </p>
             </section>
 
-            {/* Section 2: Core Engineering Pillars */}
-            <section className="space-y-4">
-              <h2 className="text-lg sm:text-xl font-bold text-[#141416] dark:text-white tracking-tight">
-                Our Four Core Architectural Pillars
+            <section className="space-y-6">
+              <h2 className="font-display text-2xl font-bold text-[var(--fz-ink)] tracking-[-0.02em]">
+                Four engineering pillars
               </h2>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-[#141416]/[0.08] bg-white dark:border-white/[0.09] dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
-                    <Target className="h-4 w-4" />
-                    <span>1. Semantic Boundary Snapping</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 border-t border-[var(--fz-border)]">
+                {PILLARS.map((pillar, idx) => (
+                  <div
+                    key={pillar.index}
+                    className={`py-6 border-b border-[var(--fz-border)] ${
+                      idx % 2 === 0 ? 'md:pr-8 md:border-r md:border-[var(--fz-border)]' : 'md:pl-8'
+                    }`}
+                  >
+                    <h3 className="font-display text-lg font-bold text-[var(--fz-ink)]">
+                      <span className="font-mono text-sm font-semibold text-[var(--fz-accent)] mr-2 tabular-nums">
+                        {pillar.index}.
+                      </span>
+                      {pillar.title}
+                    </h3>
+                    <p className="mt-2 text-sm text-[var(--fz-ink-body)] leading-relaxed">
+                      {pillar.body}
+                    </p>
                   </div>
-                  <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
-                    We never cut audio on a rigid clock timer. Sliding candidate windows (30–90s) are snapped dynamically to conversational pauses and complete grammatical sentences so thoughts are never clipped mid-word.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#141416]/[0.08] bg-white dark:border-white/[0.09] dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
-                    <Cpu className="h-4 w-4" />
-                    <span>2. Transparent Gemini Scoring</span>
-                  </div>
-                  <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
-                    Rather than an opaque &ldquo;89% Viral&rdquo; score, Google Gemini 2.5 Flash evaluates clips across four structured dimensions: Hook Strength, Standalone Coherence, Emotional Payoff, and Topic Trend Alignment, complete with a transparent reasoning breakdown.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#141416]/[0.08] bg-white dark:border-white/[0.09] dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
-                    <Globe className="h-4 w-4" />
-                    <span>3. Bilingual Phonetic Accuracy</span>
-                  </div>
-                  <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
-                    Deeply benchmarked against real Hindi and Hinglish podcast audio to retain exact conversational syntax, with dual-script export choices in native Devanagari (देवनागरी) and clean Romanized Latin script.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-[#141416]/[0.08] bg-white dark:border-white/[0.09] dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
-                    <Shield className="h-4 w-4" />
-                    <span>4. Scene-Aware 9:16 Reframe</span>
-                  </div>
-                  <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
-                    Active speakers are tracked smoothly into 9:16 vertical video. When presentations, screenshares, or B-roll cutaways occur, our system gracefully falls back to center-crop without visual jitter.
-                  </p>
-                </div>
+                ))}
               </div>
             </section>
 
-            {/* Section 3: Editorial Quality & Fighting AI Slop */}
-            <section className="space-y-3 rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-5 sm:p-6">
-              <div className="flex items-center gap-2 text-[#141416] dark:text-white font-bold text-base">
-                <Award className="h-4 w-4 text-[#4822A5] dark:text-[#a78bfa]" />
-                <span>Our Editorial Stance: Quality Over Artificial Quotas</span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#3C4659] dark:text-[#c7cbd6] leading-relaxed">
-                The internet does not need more low-effort &ldquo;AI slop&rdquo; flooding social media algorithms. A typical 45-minute podcast might genuinely contain only 6–8 truly viral, high-coherence moments.
-              </p>
-              <p className="text-xs sm:text-sm text-[#3C4659] dark:text-[#c7cbd6] leading-relaxed">
-                Unlike competitors who enforce artificial quotas (e.g. churning out 30 low-quality snippets just to inflate numbers), FLOWZORA Clips implements strict quality-gating and overlap deduplication. We deliver only the highlights that meet rigorous standalone coherence standards, saving creators dozens of hours of manual review.
-              </p>
-            </section>
-
-            {/* Section 4: Operating Entity & Contact */}
-            <section className="space-y-3 border-t border-[#141416]/[0.08] dark:border-white/[0.09] pt-6">
-              <h2 className="text-lg sm:text-xl font-bold text-[#141416] dark:text-white tracking-tight">
-                Company Information &amp; Connect With Us
+            <section className="space-y-3 border-t border-[var(--fz-border)] pt-8">
+              <h2 className="font-display text-2xl font-bold text-[var(--fz-ink)] tracking-[-0.02em]">
+                Quality over artificial quotas
               </h2>
               <p>
-                FLOWZORA Clips is owned and operated by <strong className="text-[#141416] dark:text-white">FLOWZORA</strong>. We welcome partnerships with podcast networks, YouTube creators, content marketing agencies, and media developers.
+                A 45-minute episode does not have the same number of strong moments every week. Instead of forcing an arbitrary quota or padding results with weak snippets, FLOWZORA Clips applies overlap deduplication and returns every qualifying clip ranked best-first.
               </p>
-              <div className="rounded-2xl border border-[#141416]/[0.08] bg-white dark:border-white/[0.09] dark:bg-[#13131a] p-5 space-y-2 font-mono text-xs text-[#3C4659] dark:text-[#b4b9c7]">
-                <div><strong className="text-[#141416] dark:text-white">Brand:</strong> FLOWZORA Clips (flowzoraclips.com)</div>
-                <div><strong className="text-[#141416] dark:text-white">Parent Practice:</strong> FLOWZORA (AI consulting &amp; engineering)</div>
-                <div><strong className="text-[#141416] dark:text-white">General Support:</strong> support@flowzora.com</div>
-                <div><strong className="text-[#141416] dark:text-white">Partnerships &amp; API:</strong> api@flowzora.com</div>
-                <div><strong className="text-[#141416] dark:text-white">Legal &amp; DMCA:</strong> legal@flowzora.com</div>
-                <div><strong className="text-[#141416] dark:text-white">Headquarters:</strong> India &bull; Serving creators and studios globally</div>
-              </div>
+            </section>
+
+            <section className="space-y-4 border-t border-[var(--fz-border)] pt-8">
+              <h2 className="font-display text-2xl font-bold text-[var(--fz-ink)] tracking-[-0.02em]">
+                Company information
+              </h2>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">Product</dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--fz-ink)]">FLOWZORA Clips (flowzoraclips.com)</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">Parent practice</dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--fz-ink)]">FLOWZORA (AI consulting &amp; engineering)</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">General support</dt>
+                  <dd className="mt-0.5 font-mono text-xs text-[var(--fz-ink)]">support@flowzora.com</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">Partnerships &amp; API</dt>
+                  <dd className="mt-0.5 font-mono text-xs text-[var(--fz-ink)]">api@flowzora.com</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">Legal &amp; DMCA</dt>
+                  <dd className="mt-0.5 font-mono text-xs text-[var(--fz-ink)]">legal@flowzora.com</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--fz-ink-muted)]">Location</dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--fz-ink)]">India · Serving creators globally</dd>
+                </div>
+              </dl>
             </section>
           </div>
         </div>
