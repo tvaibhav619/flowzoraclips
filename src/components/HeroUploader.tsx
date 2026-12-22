@@ -709,7 +709,7 @@ export default function HeroUploader() {
                 {stats.words} words · {stats.duration}s · {stats.fillersCount} fillers flagged · {stats.dedupedCount} overlaps removed · via {providerLabel(transcriptionProvider)}
               </span>
             ) : (
-              <span>10 ranked clips per video · AI subtitles · Scene-aware 9:16 crop</span>
+              <span>Every qualifying clip ranked best-first · AI subtitles · Scene-aware 9:16 crop</span>
             )}
           </div>
 

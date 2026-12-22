@@ -22,7 +22,7 @@ const FAQS = [
   {
     question: 'Is FLOWZORA Clips free?',
     answer:
-      'Yes. FLOWZORA Clips is currently free during public beta—up to 10 ranked clips per video with no credit card or forced recurring subscription required.',
+      'Yes. FLOWZORA Clips is currently free during public beta—every qualifying clip ranked best-first with no fixed clip cap, credit card, or forced recurring subscription required.',
   },
   {
     question: 'How is FLOWZORA Clips different from fixed-interval clippers?',

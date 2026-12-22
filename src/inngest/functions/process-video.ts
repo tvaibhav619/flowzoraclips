@@ -31,8 +31,8 @@ import { inMemoryClips } from '@/lib/pipeline/video-exporter';
 import { CandidateScore, SourceLanguage, ScriptPreference } from '@/lib/pipeline/types';
 import { getRealEnv } from '@/lib/config/env';
 
-const CHUNK_TARGET_BYTES = 20 * 1024 * 1024;
-const MAX_CHUNKS = 10; // 10 × 20 MB ≈ 400 min at 64kbps — headroom past 180 min
+const CHUNK_TARGET_BYTES = 8 * 1024 * 1024;
+const MAX_CHUNKS = 30; // 30 × 8 MB ≈ 500 min at 64kbps — well past the 180-min limit
 const SCORE_BATCH_SIZE = 8;
 /** Group up to 6 LLM batches (48 candidates) per Inngest step to avoid cold-start and R2 overhead. */
 const SCORE_STEP_SIZE = 48;

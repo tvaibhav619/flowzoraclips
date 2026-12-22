@@ -95,9 +95,10 @@ export interface AudioChunk {
  */
 export async function splitAudioBufferIntoChunks(
   audioBuffer: Buffer | Uint8Array,
-  opts?: { chunkTargetBytes?: number; maxChunks?: number; overlapSec?: number; knownDurationSec?: number; inputFilename?: string }
+  opts?: { chunkTargetBytes?: number; maxChunkDurationSec?: number; maxChunks?: number; overlapSec?: number; knownDurationSec?: number; inputFilename?: string }
 ): Promise<{ chunks: AudioChunk[]; estimatedTotalSec: number }> {
   const chunkTargetBytes = opts?.chunkTargetBytes ?? 20 * 1024 * 1024;
+  const maxChunkDurationSec = opts?.maxChunkDurationSec;
   const maxChunks = opts?.maxChunks ?? 10; // 10 × 20 MB ≈ 400 min at 64kbps
   const overlapSec = opts?.overlapSec ?? 3;
   const BYTES_PER_SEC_64K = 8000; // 64kbps CBR mono MP3
@@ -118,7 +119,12 @@ export async function splitAudioBufferIntoChunks(
       : await probeMediaDurationSec(audioBuffer, inputName).catch(() => null);
   const estimatedTotalSec =
     probedSec && probedSec > 0 ? probedSec : totalBytes / BYTES_PER_SEC_64K;
-  const numChunks = Math.min(maxChunks, Math.max(1, Math.ceil(totalBytes / chunkTargetBytes)));
+  const chunksByBytes = Math.ceil(totalBytes / chunkTargetBytes);
+  const chunksByDuration =
+    maxChunkDurationSec && maxChunkDurationSec > 0
+      ? Math.ceil(estimatedTotalSec / maxChunkDurationSec)
+      : 1;
+  const numChunks = Math.min(maxChunks, Math.max(1, chunksByBytes, chunksByDuration));
 
   const tmpDir = os.tmpdir();
   const uid = 'flowzora_split_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);

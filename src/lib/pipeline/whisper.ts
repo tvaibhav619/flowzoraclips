@@ -2,7 +2,7 @@ import { TranscriptSegment, WordTimestamp, SourceLanguage } from './types';
 import { transcribeWithCloudflare, isCloudflareWhisperConfigured } from './cloudflare-whisper';
 import { recordApiUsage } from '@/lib/usage/usage-tracker';
 import { getRealEnv } from '@/lib/config/env';
-import { probeMediaDurationSec } from './audio-extractor';
+import { probeMediaDurationSec, splitAudioBufferIntoChunks } from './audio-extractor';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -219,110 +219,68 @@ export async function transcribeSingleChunk(
       );
     }
 
-    const lowerName = filename.toLowerCase();
-    // Map file extension to the MIME type Groq/OpenAI accept for audio
-    let mimeType = 'audio/mpeg'; // default: mp3
-    let uploadFilename = filename;
+    const BACKUP_CHUNK_TARGET_BYTES = 6 * 1024 * 1024; // ~12 min at 64kbps — stays safely under Groq free-tier 413 limits
+    const BACKUP_MAX_SINGLE_DURATION_SEC = 10 * 60; // 10 min max single request for verbose_json word timestamps
+    const BACKUP_OVERLAP_SEC = 3;
 
-    if (lowerName.endsWith('.mp4') || lowerName.endsWith('.mov') || lowerName.endsWith('.m4a')) {
-      mimeType = 'audio/mp4';
-      // Groq requires the filename extension to match — rename .mov → .mp4
-      uploadFilename = filename.replace(/\.(mov|m4a)$/i, '.mp4');
-    } else if (lowerName.endsWith('.wav')) {
-      mimeType = 'audio/wav';
-    } else if (lowerName.endsWith('.webm')) {
-      mimeType = 'audio/webm';
-    } else if (lowerName.endsWith('.ogg')) {
-      mimeType = 'audio/ogg';
-    } else if (lowerName.endsWith('.flac')) {
-      mimeType = 'audio/flac';
-    }
+    const shouldPreSplit =
+      audioBuffer.length > BACKUP_CHUNK_TARGET_BYTES ||
+      Boolean(knownDurationSec && knownDurationSec > BACKUP_MAX_SINGLE_DURATION_SEC);
 
-    const formData = new FormData();
-    const blob = new Blob([audioBuffer as any], { type: mimeType });
-    formData.append('file', blob, uploadFilename);
-    formData.append('model', model);
-    formData.append('response_format', 'verbose_json');
-    formData.append('timestamp_granularities[]', 'word');
-    formData.append('timestamp_granularities[]', 'segment');
+    if (shouldPreSplit) {
+      const splitResult = await splitAudioBufferIntoChunks(audioBuffer, {
+        chunkTargetBytes: BACKUP_CHUNK_TARGET_BYTES,
+        maxChunkDurationSec: BACKUP_MAX_SINGLE_DURATION_SEC,
+        maxChunks: 30,
+        overlapSec: BACKUP_OVERLAP_SEC,
+        knownDurationSec: knownDurationSec && knownDurationSec > 0 ? knownDurationSec : undefined,
+        inputFilename: filename,
+      }).catch(() => null);
 
-    // Language hint: forcing a single language on code-switched (Hinglish)
-    // speech makes Whisper approximate Hindi words as English (or vice
-    // versa), so only pin the language when it is unambiguous. For
-    // hinglish/auto the parameter is omitted and Whisper auto-detects.
-    if (language === 'english') {
-      formData.append('language', 'en');
-    } else if (language === 'hindi') {
-      formData.append('language', 'hi');
-    }
-
-    // Context prompt steers spelling/vocabulary toward the actual content.
-    // Keep it short (Whisper only conditions on the first ~224 tokens) and
-    // match it to the selected language — a mismatched prompt biases the
-    // decoder toward the wrong vocabulary.
-    const promptText =
-      language === 'hindi'
-        ? 'हिंदी पॉडकास्ट चर्चा और साक्षात्कार।'
-        : language === 'hinglish'
-          ? 'Hinglish podcast discussion, Hindi-English code-switching conversation with speakers switching between Hindi and English.'
-          : language === 'auto'
-            ? 'Podcast interview and discussion, possibly Hindi-English code-switching (Hinglish).'
-            : 'Podcast interview and discussion in English.';
-
-    formData.append('prompt', promptText);
-
-    console.log(`[Whisper] Sending ${(audioBuffer.length / (1024 * 1024)).toFixed(1)} MB to ${backupLabel} backup as ${mimeType}...`);
-
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      // For 413, give the user a clear actionable message instead of silent fallback
-      if (response.status === 413) {
-        const sizeMB = (audioBuffer.length / (1024 * 1024)).toFixed(1);
-        throw new Error(
-          `Your file (${sizeMB} MB) is too large for a single transcription request (25 MB limit). ` +
-          `Please use a video under ~3 hours — larger files are transcribed in chunks automatically, otherwise try a smaller file.`
+      if (splitResult && splitResult.chunks.length > 1) {
+        console.log(
+          `[Whisper] Splitting ${(audioBuffer.length / (1024 * 1024)).toFixed(1)} MB into ${splitResult.chunks.length} sub-chunks for ${backupLabel} backup…`
+        );
+        return await transcribeBackupSubChunks(
+          splitResult.chunks,
+          language,
+          { apiKey, endpoint, model, isGroq, backupLabel }
         );
       }
-      // Groq free-tier daily audio quota (ASPD: 28,800 audio-sec/day) exhausted.
-      // Surface a human message with Groq's own retry hint instead of raw JSON.
-      if (response.status === 429 || /rate_limit_exceeded|rate limit reached/i.test(errorText)) {
-        const retryMatch = /try again in ([^.]+?)\./i.exec(errorText);
-        const retryHint = retryMatch
-          ? ` Please try again in ~${retryMatch[1].trim()}.`
-          : ' Please try again after the daily quota resets.';
-        throw new Error(
-          `Backup transcription daily quota exhausted (Groq free tier allows ~8 hours of audio per day).${retryHint} Your credit is refunded automatically on failure.`
-        );
-      }
-      // For other errors (auth, rate limit, etc.), throw so caller can surface it
-      throw new Error(`Transcription API error (${response.status}): ${errorText}`);
     }
 
-    const data = await response.json();
-    console.log(`[Whisper API] Transcription completed via ${backupLabel} backup (${isGroq ? 'Groq Whisper Large v3' : 'OpenAI'}). Words: ${data.words?.length || 0}, Duration: ${data.duration?.toFixed(1)}s`);
-    const backup = { ...parseWhisperVerboseResponse(data), provider: (isGroq ? 'groq' : 'openai') as TranscriptionProvider };
-    // Never return a silent empty transcript — downstream would burn a credit
-    // and show "0 words / 0 highlights". Fail loudly so credit is refunded.
-    if (!backup.words || backup.words.length === 0) {
-      throw new Error(
-        `Backup transcription returned no words for this audio (empty transcript). Please try a different file — your credit is refunded automatically on failure.`
+    try {
+      return await postWhisperBackupChunk(
+        audioBuffer,
+        filename,
+        language,
+        { apiKey, endpoint, model, isGroq, backupLabel }
       );
+    } catch (backupErr: any) {
+      // If Groq/OpenAI still returns HTTP 413 on a chunk > 2 MB, automatically
+      // retry once by splitting into smaller overlapping sub-chunks.
+      if (backupErr?.status === 413 && audioBuffer.length > 2 * 1024 * 1024) {
+        const retryTargetBytes = Math.max(2 * 1024 * 1024, Math.floor(audioBuffer.length / 3));
+        const splitResult = await splitAudioBufferIntoChunks(audioBuffer, {
+          chunkTargetBytes: retryTargetBytes,
+          maxChunks: 30,
+          overlapSec: BACKUP_OVERLAP_SEC,
+          knownDurationSec: knownDurationSec && knownDurationSec > 0 ? knownDurationSec : undefined,
+          inputFilename: filename,
+        }).catch(() => null);
+        if (splitResult && splitResult.chunks.length > 1) {
+          console.warn(
+            `[Whisper] ${backupLabel} returned 413 for ${(audioBuffer.length / (1024 * 1024)).toFixed(1)} MB — retrying as ${splitResult.chunks.length} smaller sub-chunks…`
+          );
+          return await transcribeBackupSubChunks(
+            splitResult.chunks,
+            language,
+            { apiKey, endpoint, model, isGroq, backupLabel }
+          );
+        }
+      }
+      throw backupErr;
     }
-    // Usage ledger (estimate-based, never throws — see usage-tracker).
-    await recordApiUsage({
-      provider: isGroq ? 'groq-transcribe' : 'openai-transcribe',
-      kind: 'audio-min',
-      amount: backup.duration / 60,
-    });
-    return backup;
   } catch (err: any) {
     // If Cloudflare (primary) already failed and the fallback just died too,
     // name both causes — otherwise only the fallback error is visible and the
@@ -332,6 +290,162 @@ export async function transcribeSingleChunk(
     }
     throw err;
   }
+}
+
+interface BackupTargetConfig {
+  apiKey: string;
+  endpoint: string;
+  model: string;
+  isGroq: boolean;
+  backupLabel: string;
+}
+
+async function transcribeBackupSubChunks(
+  chunks: Array<{ buffer: Buffer; startSec: number; extractStartSec: number }>,
+  language: SourceLanguage | undefined,
+  target: BackupTargetConfig
+): Promise<WhisperTranscriptionResult> {
+  const partResults: WhisperTranscriptionResult[] = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i];
+    console.log(
+      `[Whisper] ${target.backupLabel} backup sub-chunk ${i + 1}/${chunks.length} (${(chunk.buffer.length / (1024 * 1024)).toFixed(1)} MB)…`
+    );
+    // splitAudioBufferIntoChunks always outputs 64kbps mono MP3 via libmp3lame.
+    const part = await postWhisperBackupChunk(chunk.buffer, 'audio.mp3', language, target);
+    const nominalStart = chunk.startSec;
+    const extractStart = chunk.extractStartSec;
+    const words = part.words
+      .map((w) => ({
+        word: w.word,
+        start: Number((w.start + extractStart).toFixed(2)),
+        end: Number((w.end + extractStart).toFixed(2)),
+      }))
+      .filter((w) => i === 0 || w.start >= nominalStart - 0.15);
+    const segments = part.segments
+      .map((s) => ({
+        ...s,
+        start: Number((s.start + extractStart).toFixed(2)),
+        end: Number((s.end + extractStart).toFixed(2)),
+        words: s.words.map((w) => ({
+          word: w.word,
+          start: Number((w.start + extractStart).toFixed(2)),
+          end: Number((w.end + extractStart).toFixed(2)),
+        })),
+      }))
+      .filter((s) => i === 0 || s.end >= nominalStart - 0.15);
+    partResults.push({ ...part, words, segments });
+  }
+
+  const allWords = partResults.flatMap((r) => r.words);
+  const allSegments = partResults.flatMap((r) => r.segments).map((s, idx) => ({ ...s, id: `seg-${idx}` }));
+  const duration = allWords.length > 0 ? Number(allWords[allWords.length - 1].end.toFixed(2)) : 0;
+  return {
+    text: partResults.map((r) => r.text).join(' ').trim(),
+    language: partResults[0]?.language || 'en',
+    duration,
+    segments: allSegments,
+    words: allWords,
+    provider: (target.isGroq ? 'groq' : 'openai') as TranscriptionProvider,
+  };
+}
+
+async function postWhisperBackupChunk(
+  audioBuffer: Buffer | Uint8Array,
+  filename: string,
+  language: SourceLanguage | undefined,
+  target: BackupTargetConfig
+): Promise<WhisperTranscriptionResult> {
+  const { apiKey, endpoint, model, isGroq, backupLabel } = target;
+  const lowerName = filename.toLowerCase();
+  let mimeType = 'audio/mpeg'; // default: mp3
+  let uploadFilename = filename;
+
+  if (lowerName.endsWith('.mp4') || lowerName.endsWith('.mov') || lowerName.endsWith('.m4a')) {
+    mimeType = 'audio/mp4';
+    uploadFilename = filename.replace(/\.(mov|m4a)$/i, '.mp4');
+  } else if (lowerName.endsWith('.wav')) {
+    mimeType = 'audio/wav';
+  } else if (lowerName.endsWith('.webm')) {
+    mimeType = 'audio/webm';
+  } else if (lowerName.endsWith('.ogg')) {
+    mimeType = 'audio/ogg';
+  } else if (lowerName.endsWith('.flac')) {
+    mimeType = 'audio/flac';
+  }
+
+  const formData = new FormData();
+  const blob = new Blob([audioBuffer as any], { type: mimeType });
+  formData.append('file', blob, uploadFilename);
+  formData.append('model', model);
+  formData.append('response_format', 'verbose_json');
+  formData.append('timestamp_granularities[]', 'word');
+  formData.append('timestamp_granularities[]', 'segment');
+
+  if (language === 'english') {
+    formData.append('language', 'en');
+  } else if (language === 'hindi') {
+    formData.append('language', 'hi');
+  }
+
+  const promptText =
+    language === 'hindi'
+      ? 'हिंदी पॉडकास्ट चर्चा और साक्षात्कार।'
+      : language === 'hinglish'
+        ? 'Hinglish podcast discussion, Hindi-English code-switching conversation with speakers switching between Hindi and English.'
+        : language === 'auto'
+          ? 'Podcast interview and discussion, possibly Hindi-English code-switching (Hinglish).'
+          : 'Podcast interview and discussion in English.';
+
+  formData.append('prompt', promptText);
+
+  console.log(`[Whisper] Sending ${(audioBuffer.length / (1024 * 1024)).toFixed(1)} MB to ${backupLabel} backup as ${mimeType}...`);
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    if (response.status === 413) {
+      const sizeMB = (audioBuffer.length / (1024 * 1024)).toFixed(1);
+      const detail = errorText ? ` (${errorText.slice(0, 180)})` : '';
+      const err: any = new Error(
+        `${backupLabel} rejected this ${sizeMB} MB audio chunk with HTTP 413${detail}.`
+      );
+      err.status = 413;
+      throw err;
+    }
+    if (response.status === 429 || /rate_limit_exceeded|rate limit reached/i.test(errorText)) {
+      const retryMatch = /try again in ([^.]+?)\./i.exec(errorText);
+      const retryHint = retryMatch
+        ? ` Please try again in ~${retryMatch[1].trim()}.`
+        : ' Please try again after the daily quota resets.';
+      throw new Error(
+        `Backup transcription daily quota exhausted (Groq free tier allows ~8 hours of audio per day).${retryHint} Your credit is refunded automatically on failure.`
+      );
+    }
+    throw new Error(`Transcription API error (${response.status}): ${errorText}`);
+  }
+
+  const data = await response.json();
+  console.log(`[Whisper API] Transcription completed via ${backupLabel} backup (${isGroq ? 'Groq Whisper Large v3' : 'OpenAI'}). Words: ${data.words?.length || 0}, Duration: ${data.duration?.toFixed(1)}s`);
+  const backup = { ...parseWhisperVerboseResponse(data), provider: (isGroq ? 'groq' : 'openai') as TranscriptionProvider };
+  if (!backup.words || backup.words.length === 0) {
+    throw new Error(
+      `Backup transcription returned no words for this audio (empty transcript). Please try a different file — your credit is refunded automatically on failure.`
+    );
+  }
+  await recordApiUsage({
+    provider: isGroq ? 'groq-transcribe' : 'openai-transcribe',
+    kind: 'audio-min',
+    amount: backup.duration / 60,
+  });
+  return backup;
 }
 
 /**
@@ -412,7 +526,7 @@ async function transcribeAudioInChunks(
         console.log(
           `[Whisper] Transcribing chunk ${i + 1}/${numChunks} (${(partBuffer.length / (1024 * 1024)).toFixed(1)} MB, offset ${Math.round(extractStart)}s)...`
         );
-        const part = await transcribeSingleChunk(partBuffer, filename, language, config);
+        const part = await transcribeSingleChunk(partBuffer, 'audio.mp3', language, config, durSec);
         // Re-offset chunk-local timestamps onto the full timeline, then drop
         // words inside the overlap region (already covered by the previous
         // chunk, which heard them without a cut).
