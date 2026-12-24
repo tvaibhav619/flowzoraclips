@@ -15,11 +15,33 @@ import {
   FileVideo,
   RotateCcw,
   FileText,
+  Bookmark,
+  FileCode,
+  History,
+  Check,
 } from 'lucide-react';
-import { CandidateClip, AspectRatio, SourceLanguage } from '@/lib/pipeline/types';
+import { CandidateClip, CandidateScore, AspectRatio, SourceLanguage, ScriptPreference, WordTimestamp } from '@/lib/pipeline/types';
 import ClipVideoPreview from '@/components/ClipVideoPreview';
 import SocialCopyModal from '@/components/SocialCopyModal';
+import TranscriptStudio from '@/components/TranscriptStudio';
+import BrandKitDrawer from '@/components/BrandKitDrawer';
 import { exportClipInBrowser, isBrowserMp4RecordingSupported } from '@/lib/pipeline/client-video-exporter';
+import {
+  DEFAULT_EDIT_SETTINGS,
+  SmartEditSettings,
+  applyGlobalWordReplacement,
+  generateSrtSubtitles,
+} from '@/lib/pipeline/caption-presets';
+import {
+  CachedTranscriptPayload,
+  buildFileFingerprint,
+  loadCachedTranscript,
+  saveCachedTranscript,
+} from '@/lib/pipeline/transcript-cache';
+import { transcribeLocallyInBrowser } from '@/lib/pipeline/local-whisper';
+import { detectAndAnnotateFillers } from '@/lib/pipeline/filler-detect';
+import { generateCandidateSegments } from '@/lib/pipeline/candidate-generator';
+import { dedupeAndRankCandidates } from '@/lib/pipeline/ranker';
 
 interface NaiveClip {
   id: string;
@@ -38,10 +60,51 @@ const PIPELINE_STAGES = [
 ] as const;
 
 function providerLabel(provider: string): string {
+  if (provider === 'local-browser') return 'Local browser (Whisper)';
   if (provider === 'cloudflare') return 'Cloudflare Workers AI';
   if (provider === 'openai') return 'OpenAI Whisper';
   if (provider === 'mixed') return 'Cloudflare + Groq fallback';
   return 'Groq Whisper';
+}
+
+function scoreLocalCandidate(text: string, duration: number, fillerCount: number): CandidateScore {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const wordCount = Math.max(1, words.length);
+  const firstWindow = words.slice(0, 12).join(' ').toLowerCase();
+  const hasQuestion = /\?/.test(text);
+  const hasExclamation = /!/.test(text);
+  const hasHookCue = /^(why|how|what|stop|never|here|listen|dekho|sunno|suno|yaar|bhai|matlab|actually|secret|truth|mistake|real|imagine|nobody)/i.test(firstWindow);
+  const hasNumber = /\b\d+\b|crore|lakh|percent|%|million|billion/.test(text.toLowerCase());
+  const fillerRatio = fillerCount / wordCount;
+
+  const hookStrength = Math.min(9.5, Math.max(4.5, (hasHookCue ? 7.8 : 6.2) + (hasQuestion ? 0.9 : 0) + (hasNumber ? 0.6 : 0)));
+  const standaloneCoherence = Math.min(9.5, Math.max(4.5, (duration >= 25 && duration <= 75 ? 8.1 : 6.6) + (/[.?!।॥]\s*$/.test(text.trim()) ? 0.8 : -0.6) - fillerRatio * 8));
+  const emotionalPayoff = Math.min(9.4, Math.max(4.5, 6.2 + (hasExclamation ? 1.1 : 0) + (hasQuestion ? 0.6 : 0) + (/\b(love|hate|crazy|wild|insane|huge|best|worst|shocking|amazing|galat|sahi|mast|zabardast|sach|paisa|life|change)\b/i.test(text) ? 1.1 : 0)));
+  const topicTrendAlignment = Math.min(9.2, Math.max(5.0, 6.4 + (hasNumber ? 0.9 : 0) + (/\b(ai|business|money|startup|growth|creator|podcast|career|health|mindset|india|youtube|reels|shorts|viral|tech)\b/i.test(text) ? 1.2 : 0)));
+
+  const round1 = (n: number) => Number(n.toFixed(1));
+  const composite = Math.round(((hookStrength + standaloneCoherence + emotionalPayoff + topicTrendAlignment) / 4) * 10);
+
+  const reasons: string[] = [];
+  if (hasHookCue) reasons.push('strong opening cue');
+  if (hasQuestion) reasons.push('curiosity-driven question');
+  if (hasNumber) reasons.push('concrete number/stat');
+  if (duration >= 25 && duration <= 75) reasons.push('ideal short-form pacing');
+  const reasoning = reasons.length > 0
+    ? `Local ranking: ${reasons.join(', ')}. (Zero API quota used.)`
+    : 'Local semantic cut snapped to natural sentence boundary. (Zero API quota used.)';
+
+  return {
+    dimensions: {
+      hookStrength: round1(hookStrength),
+      standaloneCoherence: round1(standaloneCoherence),
+      emotionalPayoff: round1(emotionalPayoff),
+      topicTrendAlignment: round1(topicTrendAlignment),
+    },
+    compositeScore: Math.min(96, Math.max(50, composite)),
+    reasoning,
+    scoringEngine: 'heuristic',
+  };
 }
 
 function formatDuration(sec: number): string {
@@ -63,7 +126,8 @@ function inferStageIndex(statusMessage: string, uploadProgress: number | null): 
 
 export default function HeroUploader() {
   const [language, setLanguage] = useState<SourceLanguage>('auto');
-  const scriptPreference = 'english';
+  const [scriptPreference, setScriptPreference] = useState<ScriptPreference>('romanized');
+  const [transcriptionMode, setTranscriptionMode] = useState<'cloud' | 'local'>('cloud');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('9:16');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [sourceMediaUrl, setSourceMediaUrl] = useState<string>('');
@@ -71,6 +135,7 @@ export default function HeroUploader() {
   const [sourceVideoKey, setSourceVideoKey] = useState<string>('');
   const MAX_VIDEO_DURATION_SEC = 10800;
   const [sourceDurationSec, setSourceDurationSec] = useState<number | null>(null);
+  const [cachedMatch, setCachedMatch] = useState<CachedTranscriptPayload | null>(null);
 
   React.useEffect(() => {
     if (selectedFile) {
@@ -84,6 +149,10 @@ export default function HeroUploader() {
       setSourceVideoKey('');
       setSourceDurationSec(null);
       setErrorMessage(null);
+
+      // Check local browser cache for instant zero-cost restore
+      const cached = loadCachedTranscript(buildFileFingerprint(selectedFile));
+      setCachedMatch(cached);
 
       let cancelled = false;
       const probeEl = document.createElement(isAudio ? 'audio' : 'video');
@@ -108,6 +177,7 @@ export default function HeroUploader() {
       setSourceMediaType('video');
       setSourceVideoKey('');
       setSourceDurationSec(null);
+      setCachedMatch(null);
     }
   }, [selectedFile]);
 
@@ -118,15 +188,21 @@ export default function HeroUploader() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [showResults, setShowResults] = useState(false);
-  const [viewMode, setViewMode] = useState<'flowzora' | 'naive'>('flowzora');
+  const [viewMode, setViewMode] = useState<'flowzora' | 'transcript' | 'naive'>('flowzora');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [, setRequiresTopup] = useState(false);
 
   const [rankedClips, setRankedClips] = useState<CandidateClip[]>([]);
+  const [fullTranscriptWords, setFullTranscriptWords] = useState<WordTimestamp[]>([]);
   const [naiveClips, setNaiveClips] = useState<NaiveClip[]>([]);
   const [highlightedClipId, setHighlightedClipId] = useState<string | null>(null);
   const [previewClip, setPreviewClip] = useState<CandidateClip | null>(null);
   const [socialCopyClip, setSocialCopyClip] = useState<CandidateClip | null>(null);
+  const [editSettings, setEditSettings] = useState<SmartEditSettings>(DEFAULT_EDIT_SETTINGS);
+  const [brandKitOpen, setBrandKitOpen] = useState(false);
+  const [isExportingAll, setIsExportingAll] = useState(false);
+  const [batchStatus, setBatchStatus] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [stats, setStats] = useState({
     duration: 0,
     words: 0,
@@ -140,6 +216,33 @@ export default function HeroUploader() {
   const clearStatusTimers = () => {
     for (const t of statusTimersRef.current) clearTimeout(t);
     statusTimersRef.current = [];
+  };
+
+  const flashToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3200);
+  };
+
+  const updateEditSettings = (patch: Partial<SmartEditSettings>) => {
+    setEditSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleRestoreCached = () => {
+    if (!cachedMatch) return;
+    setRankedClips(cachedMatch.rankedClips);
+    setFullTranscriptWords(cachedMatch.words || []);
+    setNaiveClips(cachedMatch.naiveClips || []);
+    setStats(cachedMatch.stats);
+    setLanguage(cachedMatch.language);
+    setScriptPreference(cachedMatch.scriptPreference);
+    setTranscriptionProvider(cachedMatch.transcriptionProvider);
+    setScoringNotice(cachedMatch.scoringNotice);
+    setShowResults(true);
+    setViewMode('flowzora');
+    setCachedMatch(null);
+    flashToast('Restored previous analysis from this device.');
   };
 
   const handleRunPipeline = async () => {
@@ -176,6 +279,63 @@ export default function HeroUploader() {
           `Video length (${Math.round(sourceDurationSec / 60)} min) exceeds the ${Math.round(MAX_VIDEO_DURATION_SEC / 60)}-minute processing limit. Trim the clip or upload a shorter section (up to 3 hours).`
         );
         setIsProcessing(false);
+        return;
+      }
+
+      // Free, zero-quota on-device Whisper transcription mode
+      if (transcriptionMode === 'local') {
+        setStatusMessage('Preparing local browser Whisper transcription...');
+        const localRes = await transcribeLocallyInBrowser(selectedFile, language, 'fast', (p) => {
+          setStatusMessage(`${p.message} (${p.percent}%)`);
+        });
+        setStatusMessage('Detecting bilingual filler words...');
+        const fillerReport = detectAndAnnotateFillers(localRes.words, language);
+        setStatusMessage('Snapping clips to natural sentence boundaries...');
+        const candidates = generateCandidateSegments(
+          localRes.segments,
+          fillerReport.annotatedWords,
+          localRes.duration
+        );
+        const scoreMap = new Map<string, CandidateScore>();
+        for (const c of candidates) {
+          const cFillers = c.words.filter((w) => w.isFiller).length;
+          scoreMap.set(c.id, scoreLocalCandidate(c.text, c.duration, cFillers));
+        }
+        setStatusMessage('Ranking highlights...');
+        const rankedResult = dedupeAndRankCandidates(candidates, scoreMap, localRes.duration, 55);
+        const nextStats = {
+          duration: localRes.duration,
+          words: fillerReport.annotatedWords.length,
+          fillersCount: fillerReport.fillerCount,
+          dedupedCount: rankedResult.dedupedCount,
+        };
+        const notice = 'Transcribed and ranked locally in your browser using zero API quota. Open any clip for AI Coach hook rewrites & post copy.';
+
+        setRankedClips(rankedResult.rankedClips);
+        setFullTranscriptWords(fillerReport.annotatedWords);
+        setNaiveClips(rankedResult.comparisonWithNaiveChunking?.naiveClips || []);
+        setStats(nextStats);
+        setTranscriptionProvider('local-browser');
+        setScoringNotice(notice);
+        setShowResults(true);
+        setViewMode('flowzora');
+        setCachedMatch(null);
+
+        saveCachedTranscript({
+          fingerprint: buildFileFingerprint(selectedFile),
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
+          savedAt: new Date().toISOString(),
+          duration: localRes.duration,
+          language,
+          scriptPreference,
+          transcriptionProvider: 'local-browser',
+          scoringNotice: notice,
+          words: fillerReport.annotatedWords,
+          rankedClips: rankedResult.rankedClips,
+          naiveClips: rankedResult.comparisonWithNaiveChunking?.naiveClips || [],
+          stats: nextStats,
+        });
         return;
       }
 
@@ -386,21 +546,46 @@ export default function HeroUploader() {
             };
           });
 
-        setRankedClips(sanitizeClips(d.rankedResult.rankedClips || []));
-        setNaiveClips(d.rankedResult.comparisonWithNaiveChunking?.naiveClips || []);
-        setStats({
+        const cleanRanked = sanitizeClips(d.rankedResult.rankedClips || []);
+        const cleanNaive = d.rankedResult.comparisonWithNaiveChunking?.naiveClips || [];
+        const allWords: WordTimestamp[] = d.transcription?.words || [];
+        const nextStats = {
           duration: d.duration,
-          words: d.transcription.words.length,
+          words: allWords.length,
           fillersCount: d.fillerReport.fillerCount,
           dedupedCount: d.rankedResult.dedupedCount,
-        });
-        setTranscriptionProvider(
-          d.transcriptionProvider || d.transcription?.provider || 'cloudflare'
-        );
+        };
+        const nextProvider = d.transcriptionProvider || d.transcription?.provider || 'cloudflare';
         const scoring = json.scoring || d.scoring;
-        setScoringNotice(scoring?.degraded && scoring?.message ? scoring.message : null);
+        const nextNotice = scoring?.degraded && scoring?.message ? scoring.message : null;
+
+        setRankedClips(cleanRanked);
+        setFullTranscriptWords(allWords);
+        setNaiveClips(cleanNaive);
+        setStats(nextStats);
+        setTranscriptionProvider(nextProvider);
+        setScoringNotice(nextNotice);
         setShowResults(true);
         setViewMode('flowzora');
+        setCachedMatch(null);
+
+        if (selectedFile) {
+          saveCachedTranscript({
+            fingerprint: buildFileFingerprint(selectedFile),
+            fileName: selectedFile.name,
+            fileSize: selectedFile.size,
+            savedAt: new Date().toISOString(),
+            duration: d.duration,
+            language,
+            scriptPreference,
+            transcriptionProvider: nextProvider,
+            scoringNotice: nextNotice,
+            words: allWords,
+            rankedClips: cleanRanked,
+            naiveClips: cleanNaive,
+            stats: nextStats,
+          });
+        }
 
         if (json.sourceVideoKey) {
           setSourceVideoKey(json.sourceVideoKey);
@@ -449,6 +634,155 @@ export default function HeroUploader() {
     );
   };
 
+  const handleGlobalWordReplace = (wrongWord: string, rightWord: string): number => {
+    const result = applyGlobalWordReplacement(rankedClips, fullTranscriptWords, wrongWord, rightWord);
+    if (result.totalReplaced > 0) {
+      setRankedClips(result.clips);
+      setFullTranscriptWords(result.fullWords);
+      setPreviewClip((curr) =>
+        curr ? result.clips.find((c) => c.id === curr.id) || curr : null
+      );
+      if (selectedFile) {
+        saveCachedTranscript({
+          fingerprint: buildFileFingerprint(selectedFile),
+          fileName: selectedFile.name,
+          fileSize: selectedFile.size,
+          savedAt: new Date().toISOString(),
+          duration: stats.duration,
+          language,
+          scriptPreference,
+          transcriptionProvider,
+          scoringNotice,
+          words: result.fullWords,
+          rankedClips: result.clips,
+          naiveClips,
+          stats,
+        });
+      }
+      flashToast(`Updated "${wrongWord}" → "${rightWord}" across all clips.`);
+    }
+    return result.totalReplaced;
+  };
+
+  const handleCreateCustomClip = (
+    startTime: number,
+    endTime: number,
+    words: WordTimestamp[],
+    snippet: string
+  ) => {
+    const duration = Number(Math.min(90, Math.max(1, endTime - startTime)).toFixed(1));
+    const safeEnd = Number((startTime + duration).toFixed(1));
+    const customClip: CandidateClip = {
+      id: `custom-clip-${Date.now()}`,
+      videoId: 'current-session',
+      startTime: Number(startTime.toFixed(1)),
+      endTime: safeEnd,
+      duration,
+      transcriptSnippet: snippet,
+      rank: rankedClips.length + 1,
+      aspectRatio,
+      reframeFallbackUsed: false,
+      words,
+      score: {
+        dimensions: {
+          hookStrength: 8.0,
+          standaloneCoherence: 8.0,
+          emotionalPayoff: 7.5,
+          topicTrendAlignment: 7.5,
+        },
+        compositeScore: 78,
+        reasoning: 'Custom cut created manually from Transcript Studio.',
+        scoringEngine: 'heuristic',
+      },
+    };
+    setRankedClips((prev) => [...prev, customClip]);
+    setViewMode('flowzora');
+    setHighlightedClipId(customClip.id);
+    flashToast(`Added custom ${duration}s clip to Ranked Clips.`);
+    setTimeout(() => {
+      const el = document.getElementById(`clip-card-${customClip.id}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 120);
+  };
+
+  const handleExportAllSrt = () => {
+    if (rankedClips.length === 0) return;
+    rankedClips.slice(0, 12).forEach((clip, idx) => {
+      setTimeout(() => {
+        const srt = generateSrtSubtitles(clip.words || [], clip.startTime, clip.duration, scriptPreference, {
+          fallbackSnippet: clip.transcriptSnippet,
+          uppercase: editSettings.uppercase,
+        });
+        if (!srt) return;
+        const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `flowzora_rank${clip.rank}_${scriptPreference}.srt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, idx * 180);
+    });
+    flashToast(`Downloading ${Math.min(12, rankedClips.length)} .SRT caption files...`);
+  };
+
+  const handleExportAllMp4 = async () => {
+    if (isExportingAll || rankedClips.length === 0) return;
+    if (!selectedFile && !sourceMediaUrl) {
+      setErrorMessage('Load the source video file first to batch-export MP4 clips.');
+      return;
+    }
+    if (!isBrowserMp4RecordingSupported()) {
+      setErrorMessage('Your browser does not support client-side MP4 recording. Use individual Export for server fallback.');
+      return;
+    }
+
+    setIsExportingAll(true);
+    setErrorMessage(null);
+    const mediaSource = selectedFile || sourceMediaUrl;
+    let exportedCount = 0;
+    try {
+      for (let i = 0; i < rankedClips.length; i++) {
+        const clip = rankedClips[i];
+        setExportingClipId(clip.id);
+        setBatchStatus(`Exporting clip ${i + 1} of ${rankedClips.length}...`);
+        const result = await exportClipInBrowser({
+          sourceMedia: mediaSource,
+          clipId: clip.id,
+          startTime: clip.startTime,
+          endTime: clip.endTime,
+          words: clip.words || [],
+          transcriptSnippet: clip.transcriptSnippet || '',
+          scriptPreference,
+          format: aspectRatio,
+          fitMode: editSettings.framingLayout,
+          editSettings,
+          onProgress: (pct) => {
+            setExportProgress(pct);
+            setBatchStatus(`Exporting clip ${i + 1} of ${rankedClips.length} (${pct}%)`);
+          },
+        });
+        const a = document.createElement('a');
+        a.href = result.downloadUrl;
+        a.download = result.filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        exportedCount++;
+      }
+      flashToast(`Batch exported ${exportedCount} MP4 clips.`);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Batch export stopped early.');
+    } finally {
+      setIsExportingAll(false);
+      setExportingClipId(null);
+      setExportProgress(null);
+      setBatchStatus(null);
+    }
+  };
+
   const [exportingClipId, setExportingClipId] = useState<string | null>(null);
   const [exportProgress, setExportProgress] = useState<number | null>(null);
 
@@ -477,7 +811,8 @@ export default function HeroUploader() {
           transcriptSnippet: clip.transcriptSnippet || '',
           scriptPreference,
           format: aspectRatio,
-          fitMode: 'fit',
+          fitMode: editSettings.framingLayout,
+          editSettings,
           onProgress: (pct) => setExportProgress(pct),
         });
 
@@ -563,7 +898,7 @@ export default function HeroUploader() {
     <div id="app" className="w-full max-w-5xl mx-auto">
       {/* Studio Uploader Workbench — single elevation, hairline borders */}
       <div className="studio-elevation rounded-2xl border border-[var(--fz-border)] bg-[var(--fz-surface)] p-5 sm:p-7 transition-colors duration-200">
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-6 lg:gap-8 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1.1fr] gap-6 lg:gap-8 items-stretch">
           {/* Left Column: File Dropzone */}
           <div
             onDragOver={(e) => {
@@ -680,87 +1015,184 @@ export default function HeroUploader() {
 
           {/* Right Column: Visible Labeled Settings & Primary CTA */}
           <div className="flex flex-col justify-between gap-5 lg:border-l lg:border-[var(--fz-border)] lg:pl-8">
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="language-select"
-                  className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
-                >
-                  Spoken language
-                </label>
-                <div className="relative">
-                  <select
-                    id="language-select"
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
-                    className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3.5 pr-10 min-h-[44px] text-sm font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+            <div className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="language-select"
+                    className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
                   >
-                    <option value="auto">Auto-detect language</option>
-                    <option value="english">English</option>
-                    <option value="hinglish">Hinglish (code-switched)</option>
-                    <option value="hindi">Hindi</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
-                  />
+                    Spoken language
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="language-select"
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value as SourceLanguage)}
+                      className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3 pr-8 min-h-[44px] text-[13px] font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                    >
+                      <option value="auto">Auto-detect</option>
+                      <option value="hinglish">Hinglish</option>
+                      <option value="hindi">Hindi</option>
+                      <option value="english">English</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                    />
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[var(--fz-ink-muted)]">
-                  Word-level timestamps with bilingual filler detection.
-                </p>
+
+                <div>
+                  <label
+                    htmlFor="script-select"
+                    className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
+                  >
+                    Caption script
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="script-select"
+                      value={scriptPreference}
+                      onChange={(e) => setScriptPreference(e.target.value as ScriptPreference)}
+                      className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3 pr-8 min-h-[44px] text-[13px] font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                    >
+                      <option value="romanized">Hinglish (Roman)</option>
+                      <option value="devanagari">हिन्दी (Devanagari)</option>
+                      <option value="english">English</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="ratio-select"
-                  className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
-                >
-                  Export format
-                </label>
-                <div className="relative">
-                  <select
-                    id="ratio-select"
-                    value={aspectRatio}
-                    onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
-                    className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3.5 pr-10 min-h-[44px] text-sm font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="ratio-select"
+                    className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
                   >
-                    <option value="9:16">9:16 · Reels, Shorts &amp; TikTok</option>
-                    <option value="1:1">1:1 · Square Feed Post</option>
-                    <option value="16:9">16:9 · Landscape YouTube</option>
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
-                  />
+                    Export format
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="ratio-select"
+                      value={aspectRatio}
+                      onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
+                      className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3 pr-8 min-h-[44px] text-[13px] font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                    >
+                      <option value="9:16">9:16 · Vertical</option>
+                      <option value="1:1">1:1 · Square</option>
+                      <option value="16:9">16:9 · Landscape</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                    />
+                  </div>
                 </div>
-                <p className="mt-1 text-xs text-[var(--fz-ink-muted)]">
-                  Active speaker tracking with clean slide fallback.
-                </p>
+
+                <div>
+                  <label
+                    htmlFor="tx-mode-select"
+                    className="block text-xs font-semibold text-[var(--fz-ink)] mb-1.5"
+                  >
+                    Transcription
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="tx-mode-select"
+                      value={transcriptionMode}
+                      onChange={(e) => setTranscriptionMode(e.target.value as 'cloud' | 'local')}
+                      className="w-full appearance-none rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] pl-3 pr-8 min-h-[44px] text-[13px] font-medium text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 transition-colors cursor-pointer"
+                    >
+                      <option value="cloud">Cloud (fast)</option>
+                      <option value="local">Local browser (free)</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--fz-ink-muted)]"
+                    />
+                  </div>
+                </div>
               </div>
+
+              <p className="text-xs text-[var(--fz-ink-muted)] leading-relaxed">
+                {transcriptionMode === 'local'
+                  ? 'Runs Whisper privately on your device with zero API quota.'
+                  : 'Bilingual filler detection with natural sentence snapping.'}
+              </p>
             </div>
 
             <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={handleRunPipeline}
-                disabled={isProcessing}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--fz-accent)] hover:bg-[var(--fz-accent-hover)] px-6 min-h-[48px] text-[15px] font-semibold text-[var(--fz-accent-ink)] active:scale-[0.99] transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-              >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    <span>Processing episode...</span>
-                  </>
-                ) : (
-                  <span>Get clips for free</span>
-                )}
-              </button>
-              <p className="text-xs text-[var(--fz-ink-muted)] text-center leading-relaxed text-balance">
-                Ranked best-first · Up to 90s each · No card required
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRunPipeline}
+                  disabled={isProcessing}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--fz-accent)] hover:bg-[var(--fz-accent-hover)] px-5 min-h-[48px] text-[15px] font-semibold text-[var(--fz-accent-ink)] active:scale-[0.99] transition-all duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Processing...</span>
+                    </>
+                  ) : (
+                    <span>Get clips for free</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBrandKitOpen(true)}
+                  aria-label="Open brand kits"
+                  title="Brand kits"
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-3.5 text-xs font-semibold text-[var(--fz-ink)] hover:border-[var(--fz-accent)]/60 hover:bg-[var(--fz-surface-subtle)] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Bookmark className="h-4 w-4 text-[var(--fz-accent)]" aria-hidden="true" />
+                  <span className="hidden sm:inline">Brand kits</span>
+                </button>
+              </div>
+              <p className="text-xs text-[var(--fz-ink-muted)] text-center leading-relaxed">
+                Ranked best-first · Up to 90s each · Cached locally
               </p>
             </div>
           </div>
         </div>
+
+        {/* Instant Local Cache Restore Banner */}
+        {cachedMatch && !showResults && !isProcessing && (
+          <div className="mt-5 rounded-xl border border-[var(--fz-accent)]/35 bg-[var(--fz-accent-soft)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <History className="h-4 w-4 text-[var(--fz-accent)] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <p className="text-xs sm:text-sm text-[var(--fz-ink)] min-w-0">
+                <strong className="font-semibold">Previous analysis found on this device</strong>
+                <span className="text-[var(--fz-ink-body)]">
+                  {' '}— {cachedMatch.rankedClips.length} clips saved ({cachedMatch.stats.words.toLocaleString()} words).
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleRestoreCached}
+                className="inline-flex items-center justify-center rounded-lg bg-[var(--fz-accent)] hover:bg-[var(--fz-accent-hover)] px-3.5 min-h-[38px] text-xs font-semibold text-[var(--fz-accent-ink)] cursor-pointer whitespace-nowrap"
+              >
+                Restore instantly
+              </button>
+              <button
+                type="button"
+                onClick={() => setCachedMatch(null)}
+                aria-label="Dismiss cached analysis notice"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Live Processing Step Tracker */}
         {isProcessing && (
@@ -856,6 +1288,18 @@ export default function HeroUploader() {
           </div>
         )}
 
+        {/* Inline Confirmation Toast */}
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-4 rounded-lg border border-[var(--fz-accent)]/35 bg-[var(--fz-accent-soft)] px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-[var(--fz-ink)]"
+          >
+            <Check className="h-3.5 w-3.5 text-[var(--fz-accent)] shrink-0" aria-hidden="true" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
         {/* Quiet Stats Strip when Results Are Shown */}
         {showResults && !isProcessing && (
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--fz-border)] pt-4 text-xs text-[var(--fz-ink-muted)] font-mono tabular-nums">
@@ -876,20 +1320,59 @@ export default function HeroUploader() {
         {/* Results Workspace */}
         {showResults && (
           <div className="mt-6 border-t border-[var(--fz-border)] pt-7">
-            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--fz-ink)]">
-                  Extracted highlights
-                </h2>
-                <p className="text-xs sm:text-sm text-[var(--fz-ink-muted)] mt-0.5">
-                  Compare sentence-snapped clips against rigid 60-second timer cuts.
-                </p>
+            <div className="mb-5 flex flex-col gap-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-[var(--fz-ink)]">
+                    Extracted highlights
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--fz-ink-muted)] mt-0.5">
+                    Review ranked cuts, edit the full transcript, or batch-export captions and MP4s.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBrandKitOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-3 min-h-[38px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] cursor-pointer whitespace-nowrap"
+                  >
+                    <Bookmark className="h-3.5 w-3.5 text-[var(--fz-accent)]" aria-hidden="true" />
+                    <span>Brand kits</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportAllSrt}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-3 min-h-[38px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] cursor-pointer whitespace-nowrap"
+                  >
+                    <FileCode className="h-3.5 w-3.5 text-[var(--fz-ink-muted)]" aria-hidden="true" />
+                    <span>Export all SRT</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportAllMp4}
+                    disabled={isExportingAll}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-3 min-h-[38px] text-xs font-semibold text-[var(--fz-ink)] hover:border-[var(--fz-accent)] hover:text-[var(--fz-accent)] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {isExportingAll ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--fz-accent)]" aria-hidden="true" />
+                        <span>{batchStatus || 'Exporting...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-3.5 w-3.5 text-[var(--fz-ink-muted)]" aria-hidden="true" />
+                        <span>Export all MP4</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <div
                 role="tablist"
-                aria-label="Clip comparison view"
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)] w-full sm:w-auto"
+                aria-label="Clip workspace view"
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)] w-full sm:w-fit"
               >
                 <button
                   type="button"
@@ -903,6 +1386,20 @@ export default function HeroUploader() {
                   }`}
                 >
                   Semantic ranked
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'transcript'}
+                  onClick={() => setViewMode('transcript')}
+                  className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 min-h-[40px] text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    viewMode === 'transcript'
+                      ? 'bg-[var(--fz-surface)] text-[var(--fz-ink)] shadow-sm border border-[var(--fz-border)]'
+                      : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] border border-transparent'
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Transcript Studio</span>
                 </button>
                 <button
                   type="button"
@@ -1127,6 +1624,15 @@ export default function HeroUploader() {
               </div>
             )}
 
+            {viewMode === 'transcript' && (
+              <TranscriptStudio
+                words={fullTranscriptWords}
+                scriptPreference={scriptPreference}
+                onCreateClip={handleCreateCustomClip}
+                onGlobalReplace={handleGlobalWordReplace}
+              />
+            )}
+
             {viewMode === 'naive' && (
               <div className="rounded-xl border border-[var(--fz-danger)]/30 bg-[var(--fz-danger-soft)] p-5 sm:p-6">
                 <div className="flex items-start gap-3 mb-5">
@@ -1173,11 +1679,15 @@ export default function HeroUploader() {
           clip={previewClip}
           scriptPreference={scriptPreference}
           initialAspectRatio={aspectRatio}
-          onScriptChange={() => {}}
+          onScriptChange={setScriptPreference}
           onClose={() => setPreviewClip(null)}
           sourceMediaUrl={sourceMediaUrl}
           sourceMediaType={sourceMediaType}
           sourceVideoKey={sourceVideoKey}
+          editSettings={editSettings}
+          onEditSettingsChange={updateEditSettings}
+          onOpenBrandKits={() => setBrandKitOpen(true)}
+          onGlobalWordReplace={handleGlobalWordReplace}
         />
       )}
 
@@ -1186,6 +1696,18 @@ export default function HeroUploader() {
         onClose={() => setSocialCopyClip(null)}
         clip={socialCopyClip}
         defaultScriptPreference={scriptPreference}
+      />
+
+      <BrandKitDrawer
+        isOpen={brandKitOpen}
+        onClose={() => setBrandKitOpen(false)}
+        settings={editSettings}
+        scriptPreference={scriptPreference}
+        onApply={(kitSettings, kitScript) => {
+          updateEditSettings(kitSettings);
+          setScriptPreference(kitScript);
+          flashToast('Brand kit applied to preview & exports.');
+        }}
       />
     </div>
   );

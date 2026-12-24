@@ -106,7 +106,7 @@ export function generateAssSubtitles(
   const {
     scriptPreference,
     fontSize = 58,
-    highlightColorHex = '#10B981',
+    highlightColorHex = '#A78BFA',
     textColorHex = '#FFFFFF',
     outlineColorHex = '#0A0B10',
     videoWidth = 1080,
@@ -117,7 +117,7 @@ export function generateAssSubtitles(
   // On Windows DirectWrite & Linux Fontconfig, Nirmala UI / Arial guarantees zero missing glyphs for Latin & Devanagari
   const fontName = scriptPreference === 'devanagari' ? 'Nirmala UI' : 'Arial';
   // In ASS Karaoke (\k), characters start in SecondaryColour and transition to PrimaryColour as they are spoken
-  const primaryAssColor = hexToAssColor(highlightColorHex); // Active word highlight (Emerald Green)
+  const primaryAssColor = hexToAssColor(highlightColorHex); // Active word highlight (Studio Violet default)
   const secondaryAssColor = hexToAssColor(textColorHex);     // Base text color (Crisp White)
   const outlineAssColor = hexToAssColor(outlineColorHex);
 

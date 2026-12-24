@@ -9,12 +9,15 @@ export interface SocialCopyRequest {
   reasoning?: string;
   scriptPreference?: ScriptPreference;
   durationSec?: number;
+  fillerCount?: number;
 }
 
 export interface SocialCopyResult {
   clipId: string;
   title: string;
   hook: string;
+  hookVariants: string[];
+  coachTips: string[];
   caption: string;
   hashtags: string[];
   pinnedComment: string;
@@ -22,7 +25,9 @@ export interface SocialCopyResult {
   platformRecommendations: {
     instagramReels: string;
     youtubeShorts: string;
+    tiktok: string;
     linkedInPost: string;
+    xPost: string;
   };
 }
 
@@ -42,11 +47,21 @@ const socialCopyJsonSchema = {
   properties: {
     title: {
       type: 'string' as const,
-      description: 'Ultra-catchy, high-CTR headline with 1-2 relevant emojis (under 60 chars).',
+      description: 'Ultra-catchy, high-CTR headline (under 60 chars).',
     },
     hook: {
       type: 'string' as const,
-      description: 'Opening 1-2 sentence hook designed to stop the scroll in first 3 seconds.',
+      description: 'Opening 1-2 sentence hook designed to stop the scroll in the first 3 seconds.',
+    },
+    hookVariants: {
+      type: 'array' as const,
+      items: { type: 'string' as const },
+      description: 'Exactly 3 distinct A/B opening hook rewrites (contrarian, curiosity loop, direct value).',
+    },
+    coachTips: {
+      type: 'array' as const,
+      items: { type: 'string' as const },
+      description: '2 to 3 concise, actionable editing/pacing tips to raise retention on this specific clip.',
     },
     caption: {
       type: 'string' as const,
@@ -55,19 +70,19 @@ const socialCopyJsonSchema = {
     hashtags: {
       type: 'array' as const,
       items: { type: 'string' as const },
-      description: '5 to 8 high-relevance hashtags tailored for Hinglish/Indian creator community.',
+      description: '5 to 8 high-relevance hashtags tailored for Indian & Hinglish creator audiences when applicable.',
     },
     pinnedComment: {
       type: 'string' as const,
       description: 'Thought-provoking question to spark audience debate and comments.',
     },
   },
-  required: ['title', 'hook', 'caption', 'hashtags', 'pinnedComment'],
+  required: ['title', 'hook', 'hookVariants', 'coachTips', 'caption', 'hashtags', 'pinnedComment'],
 };
 
 /**
- * Generates viral social media copy using Gemini 2.5 Flash.
- * Optimized for Indian creator culture (Hinglish/Hindi).
+ * Generates AI Clip Coach tips, A/B hook rewrites, and platform-ready social copy
+ * across English, Romanized Hinglish, and Hindi Devanagari.
  */
 export async function generateSocialCopy(req: SocialCopyRequest): Promise<SocialCopyResult> {
   const scriptPref = req.scriptPreference || 'romanized';
@@ -77,24 +92,31 @@ export async function generateSocialCopy(req: SocialCopyRequest): Promise<Social
     try {
       const scriptDirective =
         scriptPref === 'devanagari'
-          ? 'Write the title, hook, and caption in natural, engaging Hindi using Devanagari script (देवनागरी).'
+          ? 'Write title, hook, hookVariants, coachTips, caption, and pinnedComment in natural, engaging Hindi using Devanagari script (देवनागरी).'
           : scriptPref === 'english'
-          ? 'Write the title, hook, and caption in crisp, punchy, high-converting English.'
-          : 'Write the title, hook, and caption in natural, conversational Romanized Hindi (Hinglish: Hindi written in Romanized Latin script with English keywords, as popular Indian creators like Tanmay Bhat, Nikhil Kamath, or Ranveer Allahbadia speak).';
+          ? 'Write title, hook, hookVariants, coachTips, caption, and pinnedComment in crisp, punchy, high-converting English.'
+          : 'Write title, hook, hookVariants, coachTips, caption, and pinnedComment in natural conversational Romanized Hindi (Hinglish: Hindi written in Latin script with natural English keywords, like Indian podcast creators speak).';
 
-      const prompt = `You are an elite short-form social media strategist for top Indian podcasters and creators.
-Generate viral titles, captions, and hashtags for the following highlight clip extracted from a long-form podcast.
+      const durationNote = req.durationSec ? `Clip duration: ${Math.round(req.durationSec)}s.` : '';
+      const fillerNote =
+        typeof req.fillerCount === 'number' && req.fillerCount > 0
+          ? `Detected filler words in clip: ${req.fillerCount}.`
+          : '';
+
+      const prompt = `You are a sharp short-form video editor and growth strategist for top Indian podcasters, founders, and creators.
+Review this extracted clip and return an actionable AI Coach critique plus viral social copy.
 
 [CLIP TRANSCRIPT]:
 "${req.transcriptSnippet}"
 
 [CURATOR REASONING]:
-"${req.reasoning || 'High emotional payoff and contrarian insight'}"
+"${req.reasoning || 'Strong standalone insight and emotional payoff'}"
+${durationNote} ${fillerNote}
 
 [LANGUAGE / SCRIPT INSTRUCTION]:
 ${scriptDirective}
 
-Return a clean, high-impact JSON object matching the requested schema.`;
+Return a clean JSON object matching the schema.`;
 
       const configuredModel = getRealEnv('GEMINI_MODEL');
       const models = configuredModel
@@ -134,48 +156,107 @@ Return a clean, high-impact JSON object matching the requested schema.`;
 
       if (!parsed) throw lastErr || new Error('Empty response from Gemini social copy generator');
 
+      const tags = Array.isArray(parsed.hashtags) ? parsed.hashtags : [];
+      const hookVariants = Array.isArray(parsed.hookVariants) && parsed.hookVariants.length > 0
+        ? parsed.hookVariants.slice(0, 3)
+        : [parsed.hook];
+      const coachTips = Array.isArray(parsed.coachTips) && parsed.coachTips.length > 0
+        ? parsed.coachTips.slice(0, 3)
+        : buildDefaultCoachTips(req, scriptPref);
+
+      const xBody = `${parsed.hook}\n\n${parsed.title}\n\n${tags.slice(0, 3).join(' ')}`;
+
       return {
         clipId: req.clipId,
         title: parsed.title,
         hook: parsed.hook,
+        hookVariants,
+        coachTips,
         caption: parsed.caption,
-        hashtags: parsed.hashtags,
+        hashtags: tags,
         pinnedComment: parsed.pinnedComment,
         scriptPreference: scriptPref,
         platformRecommendations: {
-          youtubeShorts: `${parsed.title}\n\n${parsed.hook}\n\n${parsed.hashtags.join(' ')}`,
-          instagramReels: `${parsed.hook}\n\n${parsed.caption}\n.\n.\n${parsed.hashtags.join(' ')}`,
-          linkedInPost: `💡 Key Takeaway on Founder Mindset:\n\n${parsed.caption}\n\n👉 What is your take on this? Let's discuss in the comments.\n\n${parsed.hashtags.slice(0, 4).join(' ')}`,
+          youtubeShorts: `${parsed.title}\n\n${parsed.hook}\n\n${tags.join(' ')}`,
+          instagramReels: `${parsed.hook}\n\n${parsed.caption}\n.\n.\n${tags.join(' ')}`,
+          tiktok: `${parsed.hook}\n\n${tags.slice(0, 5).join(' ')}`,
+          linkedInPost: `Key takeaway:\n\n${parsed.caption}\n\n${parsed.pinnedComment}\n\n${tags.slice(0, 4).join(' ')}`,
+          xPost: xBody.slice(0, 280),
         },
       };
     } catch (err) {
-      console.warn('[Gemini Social Copy] API generation failed, using intelligent rule-based generator:', err);
+      console.warn('[Gemini Social Copy] API generation failed, using rule-based generator:', err);
     }
   }
 
-  // High-quality rule-based fallback generator
   return generateRuleBasedCopy(req);
 }
 
-/**
- * Deterministic, high-quality rule-based generator used during development or when Gemini API key is unset.
- */
+function buildDefaultCoachTips(req: SocialCopyRequest, scriptPref: ScriptPreference): string[] {
+  const isDev = scriptPref === 'devanagari';
+  const tips: string[] = [];
+  if (typeof req.durationSec === 'number' && req.durationSec > 55) {
+    tips.push(
+      isDev
+        ? 'क्लिप 55 सेकंड से लंबी है — पहले 2-3 सेकंड ट्रिम करें या "Remove pauses" चालू करके पेसिंग तेज़ करें।'
+        : 'This clip runs over 55s — enable Remove pauses or trim the opening 2s to sharpen Shorts retention.'
+    );
+  } else {
+    tips.push(
+      isDev
+        ? 'पहली फ्रेम पर 3-4 शब्दों का छोटा हुक टाइटल बैनर लगाएं ताकि साउंड-ऑफ दर्शक रुकें।'
+        : 'Add a 3–4 word Hook Title banner for the opening 4 seconds to stop muted-scroll viewers.'
+    );
+  }
+  if (typeof req.fillerCount === 'number' && req.fillerCount >= 3) {
+    tips.push(
+      isDev
+        ? `${req.fillerCount} फिलर शब्द मिले हैं — "Skip fillers" टॉगल चालू करने से बोलचाल ज़्यादा क्रिस्प लगेगी।`
+        : `${req.fillerCount} filler words were flagged — toggle Skip fillers in Edits to tighten delivery.`
+    );
+  } else {
+    tips.push(
+      isDev
+        ? 'हर 5-6 सेकंड पर हल्का Punch-in ज़ूम इस्तेमाल करें ताकि सिंगल-कैमरा फ्रेम में गति बनी रहे।'
+        : 'Enable Punch-in zoom so single-camera framing shifts energy every ~5.5 seconds.'
+    );
+  }
+  return tips;
+}
+
 function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
   const scriptPref = req.scriptPreference || 'romanized';
   const isDevanagari = scriptPref === 'devanagari';
   const cleaned = (req.transcriptSnippet || '').replace(/\s+/g, ' ').trim();
   const sentences = cleaned.split(/(?<=[.?!।॥])\s+/).filter(Boolean);
   const firstSentence = sentences[0] || cleaned || 'Key insight from this episode';
-  const shortTitle =
+  const title =
     firstSentence.length > 56
       ? `${firstSentence.slice(0, 53).replace(/\s+\S*$/, '')}…`
       : firstSentence;
 
-  const title = shortTitle;
   const hook =
     req.reasoning && req.reasoning.trim()
       ? `${firstSentence} — ${req.reasoning.trim()}`
       : firstSentence;
+  const hookVariants = isDevanagari
+    ? [
+        `ज़्यादातर लोग यह बात नज़रअंदाज़ करते हैं: ${title}`,
+        `असली सच्चाई सुनिए — ${firstSentence}`,
+        `अगर आप यह गलती कर रहे हैं, तो 30 सेकंड इसे देखें।`,
+      ]
+    : scriptPref === 'romanized'
+    ? [
+        `Zyada log yeh mistake repeat karte hain: ${title}`,
+        `Asli sach suno — ${firstSentence}`,
+        `Agar aap start kar rahe ho, yeh 30 seconds zaroor dekho.`,
+      ]
+    : [
+        `Most creators miss this: ${title}`,
+        `Here is the unfiltered takeaway — ${firstSentence}`,
+        `Before you spend another week guessing, watch this clip.`,
+      ];
+
   const caption = cleaned
     ? `${cleaned}${isDevanagari ? ' — अपनी राय कमेंट्स में बताएं!' : ' — What is your take? Drop your thoughts in the comments.'}`
     : isDevanagari
@@ -183,6 +264,8 @@ function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
       : 'Watch the full clip and share your thoughts in the comments.';
   const hashtags = isDevanagari
     ? ['#HindiPodcast', '#Shorts', '#Reels', '#CreatorClips', '#PodcastHighlights']
+    : scriptPref === 'romanized'
+    ? ['#HinglishPodcast', '#IndianCreators', '#Shorts', '#Reels', '#PodcastClips']
     : ['#PodcastClip', '#Shorts', '#Reels', '#CreatorEconomy', '#PodcastHighlights'];
   const pinnedComment = isDevanagari
     ? 'इस बात पर आपकी क्या राय है? कमेंट्स में बताएं।'
@@ -192,6 +275,8 @@ function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
     clipId: req.clipId,
     title,
     hook,
+    hookVariants,
+    coachTips: buildDefaultCoachTips(req, scriptPref),
     caption,
     hashtags,
     pinnedComment,
@@ -199,7 +284,9 @@ function generateRuleBasedCopy(req: SocialCopyRequest): SocialCopyResult {
     platformRecommendations: {
       youtubeShorts: `${title}\n\n${hook}\n\n${hashtags.join(' ')}`,
       instagramReels: `${hook}\n\n${caption}\n.\n.\n${hashtags.join(' ')}`,
+      tiktok: `${hook}\n\n${hashtags.slice(0, 5).join(' ')}`,
       linkedInPost: `Key Takeaway:\n\n${caption}\n\nWhat has your experience been? Let's discuss below.\n\n${hashtags.slice(0, 4).join(' ')}`,
+      xPost: `${hook}\n\n${hashtags.slice(0, 3).join(' ')}`.slice(0, 280),
     },
   };
 }

@@ -10,6 +10,7 @@ export async function POST(req: NextRequest) {
       reasoning,
       scriptPreference = 'romanized',
       durationSec = 45,
+      fillerCount,
     } = body;
 
     if (!transcriptSnippet || typeof transcriptSnippet !== 'string') {
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
       reasoning,
       scriptPreference,
       durationSec,
+      ...(typeof fillerCount === 'number' ? { fillerCount } : {}),
     });
 
     return NextResponse.json({

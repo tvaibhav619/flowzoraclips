@@ -13,10 +13,29 @@ import {
   Download,
   Share2,
   Loader2,
+  Image as ImageIcon,
+  FileCode,
+  Bookmark,
+  Replace,
+  Check,
 } from 'lucide-react';
 import { AspectRatio, ScriptPreference, CandidateClip } from '@/lib/pipeline/types';
 import SocialCopyModal from '@/components/SocialCopyModal';
-import { exportClipInBrowser, isBrowserMp4RecordingSupported } from '@/lib/pipeline/client-video-exporter';
+import {
+  exportClipInBrowser,
+  exportClipCoverImage,
+  isBrowserMp4RecordingSupported,
+} from '@/lib/pipeline/client-video-exporter';
+import {
+  CAPTION_PRESETS,
+  DEFAULT_EDIT_SETTINGS,
+  FramingLayout,
+  SmartEditSettings,
+  buildJumpCutPlan,
+  formatCaptionWord,
+  generateSrtSubtitles,
+  getCaptionPreset,
+} from '@/lib/pipeline/caption-presets';
 
 declare global {
   interface Window {
@@ -34,6 +53,10 @@ interface ClipVideoPreviewProps {
   sourceMediaUrl?: string;
   sourceMediaType?: 'video' | 'audio';
   sourceVideoKey?: string;
+  editSettings?: SmartEditSettings;
+  onEditSettingsChange?: (patch: Partial<SmartEditSettings>) => void;
+  onOpenBrandKits?: () => void;
+  onGlobalWordReplace?: (wrongWord: string, rightWord: string) => number;
 }
 
 export default function ClipVideoPreview({
@@ -45,6 +68,10 @@ export default function ClipVideoPreview({
   sourceMediaUrl = '',
   sourceMediaType = 'video',
   sourceVideoKey = '',
+  editSettings: externalSettings,
+  onEditSettingsChange,
+  onOpenBrandKits,
+  onGlobalWordReplace,
 }: ClipVideoPreviewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const ambientVideoRef = useRef<HTMLVideoElement>(null);
@@ -854,12 +881,45 @@ export default function ClipVideoPreview({
     clip.reframeFallbackUsed ||
     (effectiveCurrentTime > clipDuration * 0.4 && effectiveCurrentTime < clipDuration * 0.65);
 
+  // Studio settings (syncs with parent Brand Kit when provided)
+  const [localSettings, setLocalSettings] = useState<SmartEditSettings>({
+    ...DEFAULT_EDIT_SETTINGS,
+    ...(externalSettings || {}),
+  });
+  const settings: SmartEditSettings = externalSettings || localSettings;
+  const updateSettings = (patch: Partial<SmartEditSettings>) => {
+    if (onEditSettingsChange) {
+      onEditSettingsChange(patch);
+    } else {
+      setLocalSettings((prev) => ({ ...prev, ...patch }));
+    }
+  };
+
+  const activePreset = getCaptionPreset(settings.captionPresetId);
+  const highlightColor = settings.highlightHex || activePreset.highlightHex;
+  const [editorTab, setEditorTab] = useState<'captions' | 'edits' | 'export'>('captions');
+  const [fixFrom, setFixFrom] = useState('');
+  const [fixTo, setFixTo] = useState('');
+  const [fixStatus, setFixStatus] = useState<string | null>(null);
+  const [isExportingCover, setIsExportingCover] = useState(false);
+
+  const jumpCutPlan = React.useMemo(
+    () =>
+      buildJumpCutPlan(clipStart, clipEnd, (clip.words || []) as any[], {
+        tightenPauses: settings.tightenPauses,
+        pauseThresholdSec: settings.pauseThresholdSec,
+        skipFillers: settings.skipFillers,
+      }),
+    [clipStart, clipEnd, clip.words, settings.tightenPauses, settings.pauseThresholdSec, settings.skipFillers]
+  );
+
   // Preview mode: 'canvas' shows the platform target canvas (9:16 phone simulator by default).
   // 'full' shows complete 16:9 widescreen video with zero blank space.
   const [previewMode, setPreviewMode] = useState<'full' | 'canvas'>('canvas');
 
-  // Default to 'fit' (Full Video 100% visible, uncropped, never cutting off speakers)
-  const [framingMode, setFramingMode] = useState<'fit' | 'crop'>('fit');
+  // Framing layout: 'fit' (blurred backdrop), 'crop' (full vertical), or 'split' (2-speaker stacked)
+  const framingMode: FramingLayout = settings.framingLayout;
+  const setFramingMode = (mode: FramingLayout) => updateSettings({ framingLayout: mode });
 
   // Viewport sizing: 'full' fits 16:9 video cleanly with zero blank space. 'canvas' follows target aspect ratio.
   const aspectRatioClass =
@@ -1018,6 +1078,7 @@ export default function ClipVideoPreview({
             scriptPreference,
             format: exportFormat,
             fitMode: framingMode,
+            editSettings: settings,
             onProgress: (pct) => setExportProgress(pct),
           });
 
@@ -1035,7 +1096,8 @@ export default function ClipVideoPreview({
         }
       }
 
-      // 2. Server-side export fallback
+      // 2. Server-side export fallback (maps 'split' -> 'crop' for ffmpeg fallback)
+      const serverFitMode = framingMode === 'split' ? 'crop' : framingMode;
       const res = await fetch('/api/export/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1045,7 +1107,7 @@ export default function ClipVideoPreview({
           endTime: clipEnd,
           scriptPreference,
           format: exportFormat,
-          fitMode: framingMode,
+          fitMode: serverFitMode,
           words: clip.words || [],
           transcriptSnippet: clip.transcriptSnippet || '',
           sourceVideoUrl: sourceMediaUrl || '',
@@ -1073,18 +1135,89 @@ export default function ClipVideoPreview({
           a.click();
           document.body.removeChild(a);
         } else {
-          const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=${exportFormat}&startTime=${clipStart}&endTime=${clipEnd}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=${framingMode}`;
+          const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=${exportFormat}&startTime=${clipStart}&endTime=${clipEnd}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=${serverFitMode}`;
           window.location.href = fallbackUrl;
         }
       }
     } catch (err) {
       console.error('Export download failed:', err);
-      const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=${aspectRatio || '9:16'}&startTime=${clipStart}&endTime=${clipEnd}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=${framingMode}`;
+      const serverFitMode = framingMode === 'split' ? 'crop' : framingMode;
+      const fallbackUrl = `/api/export/render?clipId=${clip.id}&download=true&format=${aspectRatio || '9:16'}&startTime=${clipStart}&endTime=${clipEnd}&sourceVideoUrl=${encodeURIComponent(sourceMediaUrl || '')}${sourceVideoKey ? `&sourceVideoKey=${encodeURIComponent(sourceVideoKey)}` : ''}&fitMode=${serverFitMode}`;
       window.location.href = fallbackUrl;
     } finally {
       setIsExporting(false);
       setExportProgress(null);
     }
+  };
+
+  const handleDownloadSrt = () => {
+    const srt = generateSrtSubtitles((clip.words || []) as any[], clipStart, clipDuration, scriptPreference, {
+      fallbackSnippet: clip.transcriptSnippet,
+      uppercase: settings.uppercase && scriptPreference !== 'devanagari',
+    });
+    if (!srt) {
+      setExportError('No transcript words available to generate SRT captions.');
+      return;
+    }
+    const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `flowzora_${clip.id}_${scriptPreference}.srt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadCover = async () => {
+    if (!sourceMediaUrl || isYouTube) {
+      setExportError('Cover PNG export requires an uploaded local video file.');
+      return;
+    }
+    setIsExportingCover(true);
+    setExportError(null);
+    try {
+      const titleText =
+        settings.hookTitleText.trim() ||
+        clip.transcriptSnippet.split(/\s+/).slice(0, 8).join(' ') ||
+        `Clip #${clip.rank}`;
+      const res = await exportClipCoverImage({
+        sourceMedia: sourceMediaUrl,
+        timestampSec: clipStart + Math.min(2, clipDuration / 3),
+        title: titleText,
+        highlightHex: highlightColor,
+        format: aspectRatio,
+        scriptPreference,
+      });
+      const a = document.createElement('a');
+      a.href = res.downloadUrl;
+      a.download = res.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(res.downloadUrl);
+    } catch (err: any) {
+      setExportError(err?.message || 'Could not generate cover image.');
+    } finally {
+      setIsExportingCover(false);
+    }
+  };
+
+  const handleWordFixSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fixFrom.trim() || !fixTo.trim() || !onGlobalWordReplace) return;
+    const count = onGlobalWordReplace(fixFrom.trim(), fixTo.trim());
+    setFixStatus(
+      count > 0
+        ? `Replaced ${count} match${count === 1 ? '' : 'es'} in all clips.`
+        : `No matches found for "${fixFrom.trim()}".`
+    );
+    if (count > 0) {
+      setFixFrom('');
+      setFixTo('');
+    }
+    setTimeout(() => setFixStatus(null), 3500);
   };
 
   return (
@@ -1148,16 +1281,49 @@ export default function ClipVideoPreview({
                 {/* Dynamic Scene-Aware Status Badge */}
                 <div className="flex items-center gap-1 rounded-md bg-[#6d28d9]/90 backdrop-blur-sm px-2 py-0.5 text-[10px] font-semibold text-white">
                   <ScanFace className="h-3 w-3" aria-hidden="true" />
-                  <span>{previewMode === 'full' ? '16:9' : `${activePlatform.ratioLabel} · ${framingMode === 'fit' ? 'Fit' : 'Crop'}`}</span>
+                  <span>
+                    {previewMode === 'full'
+                      ? '16:9'
+                      : `${activePlatform.ratioLabel} · ${framingMode === 'split' ? 'Split 2P' : framingMode === 'fit' ? 'Fit' : 'Crop'}`}
+                  </span>
                 </div>
               </div>
+
+              {/* Optional live hook title banner (first 4.5s) */}
+              {settings.showHookTitle && settings.hookTitleText.trim() && effectiveCurrentTime < 4.5 && (
+                <div className="absolute top-11 left-3 right-3 z-20 flex justify-center pointer-events-none">
+                  <div
+                    className="rounded-xl bg-black/85 backdrop-blur-md px-3 py-1.5 text-center text-xs font-extrabold text-white shadow-xl max-w-full"
+                    style={{ border: `2px solid ${highlightColor}` }}
+                  >
+                    {settings.hookTitleText.trim()}
+                  </div>
+                </div>
+              )}
+
+              {/* Optional watermark handle */}
+              {settings.watermarkHandle.trim() && (
+                <span className="absolute top-9 right-2.5 z-20 text-[10px] font-semibold text-white/80 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] pointer-events-none">
+                  {settings.watermarkHandle.trim()}
+                </span>
+              )}
+
+              {/* Optional live progress bar */}
+              {settings.showProgressBar && (
+                <div className="absolute inset-x-0 bottom-0 z-30 h-1 bg-white/25 pointer-events-none">
+                  <div
+                    className="h-full transition-all duration-100"
+                    style={{ width: `${progressPercent}%`, backgroundColor: highlightColor }}
+                  />
+                </div>
+              )}
 
               {/* Video Player & Visual Area */}
               <div
                 className="relative w-full h-full flex items-center justify-center cursor-pointer group overflow-hidden bg-black"
                 onClick={togglePlay}
               >
-                {/* Ambient Blurred Background Video for studio-grade full visibility when in 'fit' mode */}
+                {/* Ambient Blurred Background Video for 'fit' mode, or top speaker half for 'split' mode */}
                 {sourceMediaUrl && previewMode === 'canvas' && framingMode === 'fit' && aspectRatio !== '16:9' && !isYouTube && (
                   <video
                     ref={ambientVideoRef}
@@ -1167,6 +1333,25 @@ export default function ClipVideoPreview({
                     aria-hidden="true"
                     className="absolute inset-0 w-full h-full object-cover scale-150 blur-3xl opacity-60 z-0 pointer-events-none"
                   />
+                )}
+                {sourceMediaUrl && previewMode === 'canvas' && framingMode === 'split' && aspectRatio !== '16:9' && !isYouTube && sourceMediaType === 'video' && (
+                  <>
+                    <video
+                      ref={ambientVideoRef}
+                      src={sourceMediaUrl}
+                      playsInline
+                      muted
+                      aria-hidden="true"
+                      className="absolute top-0 left-0 right-0 w-full h-1/2 object-cover object-left z-0 pointer-events-none transition-transform duration-500 ease-out"
+                      style={{
+                        transform: settings.smartZoom && isPlaying && Math.floor(effectiveCurrentTime / 5.5) % 2 === 1 ? 'scale(1.08)' : 'scale(1)',
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-1/2 left-0 right-0 h-[2px] -translate-y-1/2 bg-black/85 z-10 pointer-events-none"
+                    />
+                  </>
                 )}
 
                 {/* YouTube Iframe or HTML5 Native Video Tag */}
@@ -1196,9 +1381,17 @@ export default function ClipVideoPreview({
                     onPlay={() => setIsPlaying(true)}
                     onPause={() => setIsPlaying(false)}
                     onEnded={handleRestart}
-                    className={`transition-opacity duration-300 ${
+                    style={{
+                      transform:
+                        previewMode === 'canvas' && settings.smartZoom && isPlaying && Math.floor(effectiveCurrentTime / 5.5) % 2 === 1
+                          ? 'scale(1.08)'
+                          : 'scale(1)',
+                    }}
+                    className={`transition-[opacity,transform] duration-500 ease-out ${
                       previewMode === 'full'
                         ? 'relative w-full h-full object-contain z-10'
+                        : framingMode === 'split' && aspectRatio !== '16:9' && sourceMediaType === 'video'
+                        ? 'absolute bottom-0 left-0 right-0 w-full h-1/2 object-cover object-right z-0'
                         : framingMode === 'fit' && aspectRatio !== '16:9'
                         ? 'relative w-full h-full object-contain z-10'
                         : 'absolute inset-0 w-full h-full object-cover z-0'
@@ -1260,32 +1453,60 @@ export default function ClipVideoPreview({
                   </div>
                 )}
 
-                {/* Word-Level Animated Karaoke Captions */}
+                {/* Word-Level Animated Karaoke Captions (live-synced with selected preset) */}
                 {visibleWords.length > 0 && (
-                  <div className="absolute bottom-8 sm:bottom-10 left-2.5 right-2.5 z-20 text-center pointer-events-none transition-opacity duration-200">
-                    <div className="inline-block rounded-xl bg-black/85 backdrop-blur-md px-3 py-1.5 border border-white/15 shadow-2xl max-w-full">
-                      <div className="flex flex-wrap items-center justify-center gap-1 leading-snug">
+                  <div className="absolute bottom-8 sm:bottom-10 left-2.5 right-2.5 z-20 text-center pointer-events-auto transition-opacity duration-200">
+                    <div
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        setEditorTab('captions');
+                      }}
+                      title="Double-click to customize captions or fix spelling"
+                      className="inline-block rounded-xl backdrop-blur-md px-3 py-1.5 shadow-2xl max-w-full cursor-text"
+                      style={{
+                        backgroundColor: activePreset.boxBg,
+                        border: activePreset.boxBorder === 'transparent' ? 'none' : `1px solid ${activePreset.boxBorder}`,
+                      }}
+                    >
+                      <div
+                        className="flex flex-wrap items-center justify-center gap-1 leading-snug"
+                        style={{ fontSize: `${Math.round(12 * settings.fontScale)}px` }}
+                      >
                         {visibleWords.map((w: any, idx: number) => {
                           const nextW = visibleWords[idx + 1];
                           const wordEnd = Math.max(w.relEnd, w.relStart + 0.12);
-                          // Smooth continuous karaoke transition: active word hands off to next word, or turns white after speaking
                           const activeEnd = nextW ? Math.min(nextW.relStart, wordEnd + 0.35) : wordEnd + 0.35;
 
                           const isCurrent = effectiveCurrentTime >= w.relStart && effectiveCurrentTime < activeEnd;
                           const isPast = effectiveCurrentTime >= activeEnd;
                           const isUpcoming = effectiveCurrentTime < w.relStart;
-                          const displayText = isDevanagari && w.devanagari ? w.devanagari : w.word;
+                          const rawText = isDevanagari && w.devanagari ? w.devanagari : w.word;
+                          const displayText = formatCaptionWord(String(rawText || ''), settings.uppercase && !isDevanagari);
 
                           return (
                             <span
                               key={`${activePhrase?.start ?? 0}_${idx}_${w.relStart}`}
-                              className={`transition-all duration-100 font-bold inline-block ${
-                                isCurrent && !isUpcoming
-                                  ? 'text-[#c4b5fd] scale-105 font-extrabold'
-                                  : isPast
-                                  ? 'text-white'
-                                  : 'text-white/60 font-medium'
-                              } ${isDevanagari ? 'text-sm font-["Noto_Sans_Devanagari"]' : 'text-xs'}`}
+                              className={`transition-all duration-100 font-bold inline-block rounded px-0.5 ${
+                                isCurrent && !isUpcoming ? 'scale-105 font-extrabold' : isPast ? 'font-bold' : 'font-medium'
+                              } ${isDevanagari ? 'font-["Noto_Sans_Devanagari"]' : ''}`}
+                              style={{
+                                color:
+                                  isCurrent && !isUpcoming
+                                    ? activePreset.wordBoxHighlight
+                                      ? '#FFFFFF'
+                                      : highlightColor
+                                    : isPast
+                                    ? activePreset.baseTextHex
+                                    : activePreset.upcomingTextHex,
+                                backgroundColor:
+                                  isCurrent && !isUpcoming && activePreset.wordBoxHighlight
+                                    ? highlightColor
+                                    : 'transparent',
+                                textShadow:
+                                  activePreset.boxBg === 'transparent'
+                                    ? '0 2px 6px rgba(0,0,0,0.95), 0 0 2px #000'
+                                    : 'none',
+                              }}
                             >
                               {displayText}
                             </span>
@@ -1416,185 +1637,405 @@ export default function ClipVideoPreview({
             </div>
           </div>
 
-          {/* Right Column: Controls & Actions */}
-          <div className="w-full md:w-[320px] lg:w-[340px] shrink-0 flex flex-col justify-between overflow-y-auto max-h-[min(88vh,650px)] pr-1 gap-3">
+          {/* Right Column: Tabbed Studio Controls (Captions / Edits / Export) */}
+          <div className="w-full md:w-[340px] lg:w-[360px] shrink-0 flex flex-col justify-between overflow-y-auto max-h-[min(88vh,650px)] pr-1 gap-3">
             <div>
-              <h3 className="font-display text-base font-bold text-[var(--fz-ink)] mb-0.5 tracking-tight leading-tight">
-                Clip preview studio
-              </h3>
-              <p className="text-xs text-[var(--fz-ink-muted)]">
-                Preview captions, choose aspect ratio, and export.
-              </p>
-
-              {/* Aspect Ratio Section */}
-              <div className="mt-3.5">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[var(--fz-ink)] block">
-                    Aspect ratio
-                  </label>
-                  <span className="text-[11px] font-mono text-[var(--fz-accent)] font-semibold tabular-nums">
-                    {activePlatform.ratioLabel} · {activePlatform.resolution}
-                  </span>
-                </div>
-
-                {/* Short-Form Vertical (9:16) */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono text-[var(--fz-ink-muted)] flex items-center justify-between px-0.5">
-                    <span>Vertical Shorts (9:16)</span>
-                    <span className="tabular-nums">1080×1920</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {PLATFORMS.slice(0, 3).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
-                        className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border py-2 px-1 text-center transition-all cursor-pointer min-h-[54px] ${
-                          platform === p.id ? p.activeClass : p.hoverClass
-                        }`}
-                        title={`${p.label} — Aspect Ratio ${p.ratio} (${p.resolution})`}
-                      >
-                        {p.icon}
-                        <span className="text-[10px] font-semibold leading-tight line-clamp-1">{p.label}</span>
-                        <span className="text-[9px] font-mono opacity-75 tabular-nums">
-                          {p.ratio}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Other Aspect Ratios (1:1 & 16:9) */}
-                <div className="mt-2.5 space-y-1">
-                  <div className="text-[10px] font-mono text-[var(--fz-ink-muted)] px-0.5">
-                    Other formats
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {PLATFORMS.slice(3, 5).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
-                        className={`flex items-center justify-between gap-1 rounded-lg border py-1.5 px-2.5 text-[10px] font-semibold transition-all cursor-pointer min-h-[40px] ${
-                          platform === p.id ? p.activeClass : p.hoverClass
-                        }`}
-                        title={`${p.label} — Aspect Ratio ${p.ratio} (${p.resolution})`}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {p.icon}
-                          <div className="text-left truncate">
-                            <span className="leading-tight font-semibold block truncate text-[10px]">{p.label}</span>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-[9px] font-mono opacity-75 tabular-nums">
-                          {p.ratio}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Framing Style Toggle (Full Video vs Crop) */}
-                <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium bg-[var(--fz-surface-subtle)] p-1 rounded-lg border border-[var(--fz-border)]">
-                  <span className="text-[var(--fz-ink-muted)] pl-2 font-mono text-[10px]">Framing</span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setFramingMode('fit')}
-                      className={`px-2.5 min-h-[34px] rounded-md text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                        framingMode === 'fit'
-                          ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
-                          : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
-                      }`}
-                      title="Show complete full video without cropping"
-                    >
-                      Fit video
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFramingMode('crop')}
-                      className={`px-2.5 min-h-[34px] rounded-md text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                        framingMode === 'crop'
-                          ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
-                          : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
-                      }`}
-                      title="Crop sides to fill 9:16 vertical canvas"
-                    >
-                      Crop to fill
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Caption Script Toggle */}
-              <div className="mt-3.5">
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[var(--fz-ink)] block">
-                    Caption script
-                  </label>
-                  <span className="text-[10px] font-mono text-[var(--fz-accent)] font-semibold">
-                    {scriptPreference === 'devanagari' ? 'देवनागरी' : scriptPreference === 'english' ? 'English' : 'Romanized'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScriptPreference('english');
-                      if (onScriptChange) onScriptChange('english');
-                    }}
-                    className={`rounded-md min-h-[36px] px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer whitespace-nowrap ${
-                      scriptPreference === 'english'
-                        ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
-                        : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
-                    }`}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScriptPreference('romanized');
-                      if (onScriptChange) onScriptChange('romanized');
-                    }}
-                    className={`rounded-md min-h-[36px] px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer whitespace-nowrap ${
-                      scriptPreference === 'romanized'
-                        ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
-                        : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
-                    }`}
-                  >
-                    Romanized
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScriptPreference('devanagari');
-                      if (onScriptChange) onScriptChange('devanagari');
-                    }}
-                    className={`rounded-md min-h-[36px] px-1.5 text-[10px] font-semibold transition-all text-center cursor-pointer lang-hi whitespace-nowrap ${
-                      scriptPreference === 'devanagari'
-                        ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
-                        : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
-                    }`}
-                  >
-                    देवनागरी
-                  </button>
-                </div>
-              </div>
-
-              {/* Score Reasoning */}
-              <div className="mt-3 rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-3">
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="font-semibold text-[var(--fz-ink)]">Highlight score</span>
-                  <span className="font-mono font-bold text-[var(--fz-accent)] tabular-nums">{clip.score.compositeScore}/100</span>
-                </div>
-                <p className="text-[11px] text-[var(--fz-ink-body)] leading-relaxed line-clamp-2">
-                  {clip.score.reasoning}
+              <div className="pr-10">
+                <h3 className="font-display text-base font-bold text-[var(--fz-ink)] mb-0.5 tracking-tight leading-tight">
+                  Clip preview studio
+                </h3>
+                <p className="text-xs text-[var(--fz-ink-muted)]">
+                  Style captions, tighten pacing, and export cleanly.
                 </p>
               </div>
+
+              {/* Studio tabs */}
+              <div
+                role="tablist"
+                aria-label="Clip editor sections"
+                className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)]"
+              >
+                {(
+                  [
+                    { id: 'captions', label: 'Captions' },
+                    { id: 'edits', label: 'Edits' },
+                    { id: 'export', label: 'Export' },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={editorTab === t.id}
+                    onClick={() => setEditorTab(t.id)}
+                    className={`rounded-md min-h-[36px] text-xs font-semibold transition-all cursor-pointer ${
+                      editorTab === t.id
+                        ? 'bg-[var(--fz-surface)] text-[var(--fz-ink)] shadow-sm border border-[var(--fz-border)]'
+                        : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)] border border-transparent'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* TAB: CAPTIONS */}
+              {editorTab === 'captions' && (
+                <div className="mt-3.5 space-y-3.5">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-semibold text-[var(--fz-ink)]">Caption script</label>
+                      <span className="text-[10px] font-mono text-[var(--fz-accent)] font-semibold">
+                        {scriptPreference === 'devanagari' ? 'देवनागरी' : scriptPreference === 'english' ? 'English' : 'Romanized'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg bg-[var(--fz-surface-subtle)] p-1 border border-[var(--fz-border)]">
+                      {(
+                        [
+                          { id: 'english', label: 'English' },
+                          { id: 'romanized', label: 'Romanized' },
+                          { id: 'devanagari', label: 'देवनागरी' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setScriptPreference(opt.id);
+                            if (onScriptChange) onScriptChange(opt.id);
+                          }}
+                          className={`rounded-md min-h-[36px] px-1.5 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                            opt.id === 'devanagari' ? 'lang-hi' : ''
+                          } ${
+                            scriptPreference === opt.id
+                              ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
+                              : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-xs font-semibold text-[var(--fz-ink)] block mb-1.5">
+                      Caption style presets
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {CAPTION_PRESETS.map((p) => {
+                        const active = settings.captionPresetId === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() =>
+                              updateSettings({
+                                captionPresetId: p.id,
+                                highlightHex: p.highlightHex,
+                                uppercase: p.defaultUppercase,
+                              })
+                            }
+                            className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[var(--fz-accent)] bg-[var(--fz-accent-soft)]'
+                                : 'border-[var(--fz-border)] bg-[var(--fz-canvas)] hover:border-[var(--fz-border-strong)]'
+                            }`}
+                          >
+                            <span
+                              className="h-6 w-6 rounded-md shrink-0 flex items-center justify-center text-[10px] font-extrabold border border-white/15"
+                              style={{ backgroundColor: p.previewPillBg, color: p.highlightHex }}
+                              aria-hidden="true"
+                            >
+                              Aa
+                            </span>
+                            <span className="text-[11px] font-semibold text-[var(--fz-ink)] truncate">
+                              {p.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-[auto_1fr] gap-3 items-center">
+                    <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--fz-ink-body)]">
+                      <span>Highlight</span>
+                      <input
+                        type="color"
+                        value={highlightColor}
+                        onChange={(e) => updateSettings({ highlightHex: e.target.value })}
+                        aria-label="Caption highlight color"
+                        className="h-9 w-12 rounded-md border border-[var(--fz-border-strong)] bg-transparent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[11px] font-medium text-[var(--fz-ink-body)]">
+                      <span className="flex justify-between">
+                        <span>Size</span>
+                        <span className="font-mono tabular-nums">{Math.round(settings.fontScale * 100)}%</span>
+                      </span>
+                      <input
+                        type="range"
+                        min={0.8}
+                        max={1.35}
+                        step={0.05}
+                        value={settings.fontScale}
+                        onChange={(e) => updateSettings({ fontScale: parseFloat(e.target.value) })}
+                        className="w-full accent-[var(--fz-accent)] cursor-pointer"
+                      />
+                    </label>
+                  </div>
+
+                  {scriptPreference !== 'devanagari' && (
+                    <label className="flex items-center justify-between text-xs text-[var(--fz-ink)] cursor-pointer rounded-lg border border-[var(--fz-border)] bg-[var(--fz-canvas)] px-3 py-2">
+                      <span>Uppercase captions</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.uppercase}
+                        onChange={(e) => updateSettings({ uppercase: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                  )}
+
+                  {onGlobalWordReplace && (
+                    <form
+                      onSubmit={handleWordFixSubmit}
+                      className="rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-2.5 space-y-2"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--fz-ink)]">
+                        <Replace className="h-3 w-3 text-[var(--fz-accent)]" aria-hidden="true" />
+                        Fix word across all clips
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={fixFrom}
+                          onChange={(e) => setFixFrom(e.target.value)}
+                          placeholder="Wrong word"
+                          aria-label="Wrong word"
+                          className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2 min-h-[34px] text-xs text-[var(--fz-ink)]"
+                        />
+                        <input
+                          type="text"
+                          value={fixTo}
+                          onChange={(e) => setFixTo(e.target.value)}
+                          placeholder="Right word"
+                          aria-label="Right word"
+                          className="rounded-md border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] px-2 min-h-[34px] text-xs text-[var(--fz-ink)]"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="w-full inline-flex items-center justify-center gap-1 rounded-md border border-[var(--fz-accent)]/40 bg-[var(--fz-accent-soft)] min-h-[34px] text-[11px] font-semibold text-[var(--fz-accent)] hover:bg-[var(--fz-accent)] hover:text-[var(--fz-accent-ink)] transition-colors cursor-pointer"
+                      >
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        <span>Apply to all clips</span>
+                      </button>
+                      {fixStatus && (
+                        <p role="status" className="text-[11px] text-[var(--fz-accent)] font-medium">
+                          {fixStatus}
+                        </p>
+                      )}
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: EDITS */}
+              {editorTab === 'edits' && (
+                <div className="mt-3.5 space-y-3.5">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-semibold text-[var(--fz-ink)]">Aspect ratio</label>
+                      <span className="text-[10px] font-mono text-[var(--fz-accent)] font-semibold tabular-nums">
+                        {activePlatform.ratioLabel} · {activePlatform.resolution}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 mb-1.5">
+                      {PLATFORMS.slice(0, 3).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
+                          className={`flex flex-col items-center justify-center gap-0.5 rounded-lg border py-1.5 px-1 text-center transition-all cursor-pointer min-h-[48px] ${
+                            platform === p.id ? p.activeClass : p.hoverClass
+                          }`}
+                        >
+                          {p.icon}
+                          <span className="text-[10px] font-semibold leading-tight line-clamp-1">{p.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {PLATFORMS.slice(3, 5).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => { setPlatform(p.id); setAspectRatio(p.ratio); }}
+                          className={`flex items-center justify-center gap-1 rounded-lg border py-1.5 px-2 text-[10px] font-semibold transition-all cursor-pointer min-h-[36px] ${
+                            platform === p.id ? p.activeClass : p.hoverClass
+                          }`}
+                        >
+                          {p.icon}
+                          <span className="truncate">{p.ratio}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Framing mode: Fit / Crop / Split 2-Speaker */}
+                  <div>
+                    <span className="text-xs font-semibold text-[var(--fz-ink)] block mb-1.5">Framing layout</span>
+                    <div className="grid grid-cols-3 gap-1 bg-[var(--fz-surface-subtle)] p-1 rounded-lg border border-[var(--fz-border)]">
+                      {(
+                        [
+                          { id: 'fit', label: 'Fit blur' },
+                          { id: 'crop', label: 'Full crop' },
+                          { id: 'split', label: 'Split 2P' },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setFramingMode(m.id)}
+                          className={`min-h-[34px] rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                            framingMode === m.id
+                              ? 'bg-[var(--fz-accent)] text-[var(--fz-accent-ink)]'
+                              : 'text-[var(--fz-ink-muted)] hover:text-[var(--fz-ink)]'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Smart retention edits */}
+                  <div className="space-y-2 rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-3">
+                    <span className="text-xs font-semibold text-[var(--fz-ink)] block">Smart edits (applied on export)</span>
+                    <label className="flex items-center justify-between text-xs text-[var(--fz-ink)] cursor-pointer">
+                      <span>Remove dead-air pauses</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.tightenPauses}
+                        onChange={(e) => updateSettings({ tightenPauses: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs text-[var(--fz-ink)] cursor-pointer">
+                      <span>Skip bilingual fillers</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.skipFillers}
+                        onChange={(e) => updateSettings({ skipFillers: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs text-[var(--fz-ink)] cursor-pointer">
+                      <span>Subtle punch-in zoom</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.smartZoom}
+                        onChange={(e) => updateSettings({ smartZoom: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-xs text-[var(--fz-ink)] cursor-pointer">
+                      <span>Bottom progress bar</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.showProgressBar}
+                        onChange={(e) => updateSettings({ showProgressBar: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                    {(settings.tightenPauses || settings.skipFillers) && (
+                      <p className="pt-1 text-[11px] font-mono text-[var(--fz-accent)] tabular-nums">
+                        {jumpCutPlan.savedSeconds > 0
+                          ? `Saves ~${jumpCutPlan.savedSeconds}s (${jumpCutPlan.removedPauses} pauses · ${jumpCutPlan.removedFillers} fillers)`
+                          : 'No long pauses or fillers detected in this clip'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Hook title banner */}
+                  <div className="space-y-1.5">
+                    <label className="flex items-center justify-between text-xs font-semibold text-[var(--fz-ink)] cursor-pointer">
+                      <span>Opening hook title banner</span>
+                      <input
+                        type="checkbox"
+                        checked={settings.showHookTitle}
+                        onChange={(e) => updateSettings({ showHookTitle: e.target.checked })}
+                        className="h-4 w-4 accent-[var(--fz-accent)]"
+                      />
+                    </label>
+                    {settings.showHookTitle && (
+                      <input
+                        type="text"
+                        value={settings.hookTitleText}
+                        onChange={(e) => updateSettings({ hookTitleText: e.target.value })}
+                        placeholder="e.g. Why 90% fail in year one"
+                        aria-label="Opening hook title text"
+                        className="w-full rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] px-3 min-h-[38px] text-xs text-[var(--fz-ink)]"
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: EXPORT */}
+              {editorTab === 'export' && (
+                <div className="mt-3.5 space-y-3">
+                  <div className="rounded-xl border border-[var(--fz-border)] bg-[var(--fz-canvas)] p-3">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-semibold text-[var(--fz-ink)]">Highlight score</span>
+                      <span className="font-mono font-bold text-[var(--fz-accent)] tabular-nums">{clip.score.compositeScore}/100</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--fz-ink-body)] leading-relaxed">
+                      {clip.score.reasoning}
+                    </p>
+                  </div>
+
+                  {onOpenBrandKits && (
+                    <button
+                      type="button"
+                      onClick={onOpenBrandKits}
+                      className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-canvas)] min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:border-[var(--fz-accent)] cursor-pointer"
+                    >
+                      <Bookmark className="h-3.5 w-3.5 text-[var(--fz-accent)]" aria-hidden="true" />
+                      <span>Manage Brand Kits &amp; end card</span>
+                    </button>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadSrt}
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] cursor-pointer"
+                    >
+                      <FileCode className="h-3.5 w-3.5 text-[var(--fz-accent)]" aria-hidden="true" />
+                      <span>Export .SRT</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadCover}
+                      disabled={isExportingCover}
+                      className="flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] min-h-[40px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] cursor-pointer disabled:opacity-50"
+                    >
+                      {isExportingCover ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ImageIcon className="h-3.5 w-3.5 text-[var(--fz-accent)]" aria-hidden="true" />
+                      )}
+                      <span>Cover PNG</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Bottom Actions: Export */}
+            {/* Sticky Bottom Actions */}
             <div className="mt-2 pt-3 border-t border-[var(--fz-border)]">
               {exportError && (
                 <p className="mb-2 rounded-lg border border-[var(--fz-danger)]/35 bg-[var(--fz-danger-soft)] px-2.5 py-2 text-[11px] font-medium text-[var(--fz-ink)]">
@@ -1631,7 +2072,7 @@ export default function ClipVideoPreview({
                   className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-[var(--fz-border-strong)] bg-[var(--fz-surface)] min-h-[44px] text-xs font-semibold text-[var(--fz-ink)] hover:bg-[var(--fz-surface-subtle)] transition-colors cursor-pointer"
                 >
                   <Share2 className="h-3.5 w-3.5 text-[var(--fz-accent)]" aria-hidden="true" />
-                  <span>Generate social copy</span>
+                  <span>AI Coach &amp; post copy</span>
                 </button>
               </div>
             </div>
