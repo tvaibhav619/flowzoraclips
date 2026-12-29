@@ -42,7 +42,7 @@ export default function AboutPage() {
     <>
       <Navbar />
 
-      <main id="main-content" className="flex-1 py-12 sm:py-20 px-4 sm:px-6 bg-[var(--fz-canvas)]">
+      <main id="main-content" className="flex-1 py-12 sm:py-20 px-4 sm:px-6">
         <div className="mx-auto max-w-4xl">
           <div className="mb-8">
             <Link

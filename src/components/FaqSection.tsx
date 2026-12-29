@@ -57,7 +57,7 @@ export default function FaqSection() {
   return (
     <section
       id="faq"
-      className="border-t border-[var(--fz-border)] bg-[var(--fz-canvas)] py-20 sm:py-24 scroll-mt-16 transition-colors duration-200"
+      className="border-t border-[var(--fz-border)] bg-transparent py-20 sm:py-24 scroll-mt-16 transition-colors duration-200"
     >
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--fz-ink)] text-center">

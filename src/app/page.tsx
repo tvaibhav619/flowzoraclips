@@ -8,7 +8,6 @@ import HowItWorks from '@/components/HowItWorks';
 import ScoringExplainer from '@/components/ScoringExplainer';
 import FaqSection from '@/components/FaqSection';
 import Footer from '@/components/Footer';
-import ParticleField from '@/components/ParticleField';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -25,7 +24,6 @@ export default function HomePage() {
             aria-hidden="true"
             className="studio-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[560px]"
           />
-          <ParticleField />
 
           <div className="relative mx-auto max-w-5xl">
             <div className="max-w-3xl mx-auto text-center mb-8 sm:mb-10">
@@ -59,7 +57,7 @@ export default function HomePage() {
         <FaqSection />
 
         {/* Bottom Editorial Call-to-Action Band */}
-        <section className="border-t border-[var(--fz-border)] bg-[var(--fz-surface)] py-20 sm:py-24 px-4 sm:px-6 transition-colors duration-200">
+        <section className="border-t border-[var(--fz-border)] bg-[var(--fz-surface)]/45 py-20 sm:py-24 px-4 sm:px-6 transition-colors duration-200">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--fz-ink)] text-balance">
               Ready to clip your next episode?

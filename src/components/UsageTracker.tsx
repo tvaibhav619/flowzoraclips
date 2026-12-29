@@ -54,7 +54,7 @@ export default function UsageTracker() {
   if (!summary) return null;
 
   return (
-    <section className="border-t border-[var(--fz-border)] bg-[var(--fz-canvas)] py-8 transition-colors duration-200">
+    <section className="border-t border-[var(--fz-border)] bg-transparent py-8 transition-colors duration-200">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
         <button
           type="button"

@@ -35,7 +35,7 @@ export default function ScoringExplainer() {
   return (
     <section
       id="scoring"
-      className="border-t border-[var(--fz-border)] bg-[var(--fz-surface)] py-20 sm:py-24 scroll-mt-16 transition-colors duration-200"
+      className="border-t border-[var(--fz-border)] bg-[var(--fz-surface)]/45 py-20 sm:py-24 scroll-mt-16 transition-colors duration-200"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
