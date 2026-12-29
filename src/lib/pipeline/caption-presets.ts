@@ -29,9 +29,9 @@ export interface CaptionPreset {
 export const CAPTION_PRESETS: CaptionPreset[] = [
   {
     id: 'studio_violet',
-    name: 'Studio Violet',
-    description: 'Clean dark pill with crisp lavender highlight',
-    highlightHex: '#A78BFA',
+    name: 'Studio Gold',
+    description: 'Clean dark pill with crisp high-contrast gold highlight',
+    highlightHex: '#FACC15',
     baseTextHex: '#FFFFFF',
     upcomingTextHex: 'rgba(255, 255, 255, 0.65)',
     boxBg: 'rgba(10, 11, 16, 0.88)',
@@ -76,7 +76,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
     id: 'word_box',
     name: 'Active Box',
     description: 'Bold pill highlight moving behind each spoken word',
-    highlightHex: '#7C3AED',
+    highlightHex: '#D97706',
     baseTextHex: '#FFFFFF',
     upcomingTextHex: 'rgba(255, 255, 255, 0.78)',
     boxBg: 'transparent',
@@ -91,7 +91,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
     id: 'minimal_bar',
     name: 'Editorial Bar',
     description: 'Crisp high-contrast strip ideal for founder talks',
-    highlightHex: '#E0E7FF',
+    highlightHex: '#F4F5F7',
     baseTextHex: '#FFFFFF',
     upcomingTextHex: 'rgba(255, 255, 255, 0.6)',
     boxBg: 'rgba(17, 19, 24, 0.94)',
@@ -142,7 +142,7 @@ export interface SmartEditSettings {
 
 export const DEFAULT_EDIT_SETTINGS: SmartEditSettings = {
   captionPresetId: 'studio_violet',
-  highlightHex: '#A78BFA',
+  highlightHex: '#FACC15',
   fontScale: 1.0,
   uppercase: false,
   showHookTitle: false,
@@ -175,7 +175,7 @@ export const DEFAULT_BRAND_KITS: BrandKit[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     settings: {
       captionPresetId: 'studio_violet',
-      highlightHex: '#A78BFA',
+      highlightHex: '#FACC15',
       fontScale: 1,
       uppercase: false,
       showProgressBar: true,

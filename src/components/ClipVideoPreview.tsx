@@ -1279,7 +1279,7 @@ export default function ClipVideoPreview({
                 </span>
 
                 {/* Dynamic Scene-Aware Status Badge */}
-                <div className="flex items-center gap-1 rounded-md bg-[#6d28d9]/90 backdrop-blur-sm px-2 py-0.5 text-[10px] font-semibold text-white">
+                <div className="flex items-center gap-1 rounded-md bg-black/80 backdrop-blur-sm border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-white">
                   <ScanFace className="h-3 w-3" aria-hidden="true" />
                   <span>
                     {previewMode === 'full'
@@ -1412,7 +1412,7 @@ export default function ClipVideoPreview({
                       {Array.from({ length: 14 }).map((_, i) => (
                         <div
                           key={i}
-                          className="w-1.5 bg-[#a78bfa] rounded-full transition-all duration-150"
+                          className="w-1.5 bg-white rounded-full transition-all duration-150"
                           style={{
                             height: isPlaying
                               ? `${15 + ((i * 19 + Math.round(effectiveCurrentTime * 10)) % 65)}px`
@@ -1436,7 +1436,7 @@ export default function ClipVideoPreview({
                       e.stopPropagation();
                       toggleMute();
                     }}
-                    className="absolute top-10 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 rounded-lg bg-black/85 hover:bg-[#a78bfa] text-white hover:text-[#0a0b10] px-3 min-h-[38px] text-xs font-semibold border border-white/20 backdrop-blur-md transition-colors cursor-pointer group/btn"
+                    className="absolute top-10 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 rounded-lg bg-black/85 hover:bg-white text-white hover:text-[#0a0b10] px-3 min-h-[38px] text-xs font-semibold border border-white/20 backdrop-blur-md transition-colors cursor-pointer group/btn"
                     title="Click to enable sound"
                   >
                     <VolumeX className="h-3.5 w-3.5 text-[#f87171] group-hover/btn:text-[#0a0b10] transition-colors" aria-hidden="true" />
@@ -1447,7 +1447,7 @@ export default function ClipVideoPreview({
                 {/* Play/Pause Overlay indicator when paused */}
                 {!isPlaying && (
                   <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-all">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#a78bfa] text-[#0a0b10] shadow-xl">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0a0b10] shadow-xl">
                       <Play className="h-5 w-5 ml-0.5 fill-current" aria-hidden="true" />
                     </div>
                   </div>
@@ -1567,7 +1567,7 @@ export default function ClipVideoPreview({
                   }}
                   className="w-full h-2 rounded-full appearance-none cursor-pointer bg-[var(--scrubber-track)] touch-none select-none transition-all [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-[var(--fz-accent)] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:active:cursor-grabbing [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-[var(--fz-accent)] [&::-moz-range-thumb]:shadow-md [&::-moz-range-thumb]:cursor-grab [&::-moz-range-track]:bg-transparent"
                   style={{
-                    background: `linear-gradient(to right, var(--scrubber-fill-start, #6d28d9) 0%, var(--scrubber-fill-end, #7c3aed) ${progressPercent}%, var(--scrubber-track, #d4d6de) ${progressPercent}%, var(--scrubber-track, #d4d6de) 100%)`,
+                    background: `linear-gradient(to right, var(--scrubber-fill-start, #111318) 0%, var(--scrubber-fill-end, #3b4150) ${progressPercent}%, var(--scrubber-track, #d4d6de) ${progressPercent}%, var(--scrubber-track, #d4d6de) 100%)`,
                   }}
                   title="Slide to seek through clip"
                   aria-label="Seek through clip"

@@ -472,7 +472,7 @@ export async function exportClipInBrowser(
       renderCtx.fillStyle = '#0A0B10';
       renderCtx.fillRect(0, 0, targetW, targetH);
 
-      // Subtle purple glow band
+      // Subtle ambient glow band
       const grad = renderCtx.createRadialGradient(
         targetW / 2,
         targetH / 2,
@@ -782,7 +782,7 @@ export async function exportClipCoverImage(options: {
     sourceMedia,
     timestampSec,
     title,
-    highlightHex = '#A78BFA',
+    highlightHex = '#FACC15',
     format = '9:16',
     scriptPreference = 'romanized',
   } = options;

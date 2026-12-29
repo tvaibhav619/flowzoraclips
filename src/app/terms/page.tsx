@@ -36,7 +36,7 @@ export default function TermsOfServicePage() {
 
           {/* Page Header */}
           <div className="border-b border-[#141416]/[0.08] dark:border-white/[0.09] pb-8">
-            <p className="text-xs font-mono text-[#4822A5] dark:text-[#a78bfa] mb-3 tracking-tight">
+            <p className="text-xs font-mono text-[#111318] dark:text-[#f4f5f7] mb-3 tracking-tight">
               Terms &amp; conditions
             </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
@@ -55,7 +55,7 @@ export default function TermsOfServicePage() {
                 1. Agreement to Terms
               </h2>
               <p>
-                These Terms of Service (&ldquo;Terms&rdquo;) constitute a legally binding agreement between you (&ldquo;User&rdquo;, &ldquo;Creator&rdquo;, or &ldquo;you&rdquo;) and <strong className="text-[#141416] dark:text-white">FLOWZORA</strong> (&ldquo;Company&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;), governing your access to and use of the <strong className="text-[#141416] dark:text-white">FLOWZORA Clips</strong> website (<a href="https://flowzoraclips.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">https://flowzoraclips.com</a>), applications, and automated highlight extraction services (collectively, the &ldquo;Service&rdquo;).
+                These Terms of Service (&ldquo;Terms&rdquo;) constitute a legally binding agreement between you (&ldquo;User&rdquo;, &ldquo;Creator&rdquo;, or &ldquo;you&rdquo;) and <strong className="text-[#141416] dark:text-white">FLOWZORA</strong> (&ldquo;Company&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;), governing your access to and use of the <strong className="text-[#141416] dark:text-white">FLOWZORA Clips</strong> website (<a href="https://flowzoraclips.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">https://flowzoraclips.com</a>), applications, and automated highlight extraction services (collectively, the &ldquo;Service&rdquo;).
               </p>
               <p>
                 By accessing or using our Service, you agree that you have read, understood, and agreed to be bound by all of these Terms. If you do not agree with all of these Terms, you are expressly prohibited from using the Service and must discontinue use immediately.
@@ -63,8 +63,8 @@ export default function TermsOfServicePage() {
             </section>
 
             {/* Section 2: Creator Content & Intellectual Property Ownership */}
-            <section className="space-y-3 rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-5 sm:p-6">
-              <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa]">
+            <section className="space-y-3 rounded-2xl border border-[#111318]/15 bg-[#F1F2F6] dark:border-white/15 dark:bg-white/[0.06] p-5 sm:p-6">
+              <div className="flex items-center gap-2 text-[#111318] dark:text-[#f4f5f7]">
                 <CheckCircle2 className="h-4 w-4" />
                 <h2 className="text-base sm:text-lg font-bold text-[#141416] dark:text-white tracking-tight">
                   2. Creator Content Ownership &amp; Intellectual Property
@@ -105,7 +105,7 @@ export default function TermsOfServicePage() {
             {/* Section 4: AI Highlight Scoring & Output Disclaimer */}
             <section className="space-y-3 rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a] p-5 sm:p-6">
               <div className="flex items-center gap-2 text-[#141416] dark:text-white">
-                <AlertCircle className="h-4 w-4 text-[#4822A5] dark:text-[#a78bfa]" />
+                <AlertCircle className="h-4 w-4 text-[#111318] dark:text-[#f4f5f7]" />
                 <h2 className="text-base sm:text-lg font-bold text-[#141416] dark:text-white tracking-tight">
                   4. AI Output Disclaimer &amp; Creator Responsibility
                 </h2>
@@ -127,7 +127,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p>
                 To access extended clip allotments and saved projects, you may authenticate via passwordless email magic link. You agree to provide a valid, accessible email address and are responsible for maintaining control over the email account used to authenticate. You agree to notify us immediately at{' '}
-                <a href="mailto:support@flowzora.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <a href="mailto:support@flowzora.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   support@flowzora.com
                 </a>{' '}
                 if you suspect unauthorized access to your account.
@@ -154,7 +154,7 @@ export default function TermsOfServicePage() {
               </h2>
               <p>
                 FLOWZORA respects the intellectual property rights of creators and adheres to the safe harbor provisions of the Digital Millennium Copyright Act (17 U.S.C. &sect; 512) and applicable Indian Copyright Law. If you believe your copyrighted work has been uploaded or processed through our Service without authorization, please send a written notification to our Designated Copyright Agent at{' '}
-                <a href="mailto:legal@flowzora.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <a href="mailto:legal@flowzora.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   legal@flowzora.com
                 </a>{' '}
                 containing:

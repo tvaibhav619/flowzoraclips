@@ -36,7 +36,7 @@ export default function PrivacyPolicyPage() {
 
           {/* Page Header */}
           <div className="border-b border-[#141416]/[0.08] dark:border-white/[0.09] pb-8">
-            <p className="text-xs font-mono text-[#4822A5] dark:text-[#a78bfa] mb-3 tracking-tight">
+            <p className="text-xs font-mono text-[#111318] dark:text-[#f4f5f7] mb-3 tracking-tight">
               Legal &amp; compliance
             </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
@@ -56,7 +56,7 @@ export default function PrivacyPolicyPage() {
               </h2>
               <p>
                 Welcome to <strong className="text-[#141416] dark:text-white">FLOWZORA Clips</strong> (accessible at{' '}
-                <a href="https://flowzoraclips.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <a href="https://flowzoraclips.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   https://flowzoraclips.com
                 </a>
                 ). FLOWZORA Clips is an automated AI-powered video highlight generation and reframing platform developed and operated by <strong className="text-[#141416] dark:text-white">FLOWZORA</strong> (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;), an applied AI consulting and software practice.
@@ -68,7 +68,7 @@ export default function PrivacyPolicyPage() {
 
             {/* Section 2: Google AdSense & Third-Party Advertising Compliance */}
             <section className="space-y-3 rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a] p-5 sm:p-6">
-              <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa]">
+              <div className="flex items-center gap-2 text-[#111318] dark:text-[#f4f5f7]">
                 <Eye className="h-4 w-4" />
                 <h2 className="text-base sm:text-lg font-bold text-[#141416] dark:text-white tracking-tight">
                   2. Google AdSense &amp; Third-Party Advertising Disclosures
@@ -90,7 +90,7 @@ export default function PrivacyPolicyPage() {
                     href="https://adssettings.google.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4"
+                    className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4"
                   >
                     Google Ads Settings (https://adssettings.google.com)
                   </a>
@@ -99,7 +99,7 @@ export default function PrivacyPolicyPage() {
                     href="https://www.aboutads.info/choices/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4"
+                    className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4"
                   >
                     www.aboutads.info/choices/
                   </a>{' '}
@@ -108,7 +108,7 @@ export default function PrivacyPolicyPage() {
                     href="https://optout.networkadvertising.org/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4"
+                    className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4"
                   >
                     networkadvertising.org
                   </a>
@@ -190,7 +190,7 @@ export default function PrivacyPolicyPage() {
               </h2>
               <p>
                 We use cookies and browser local storage to maintain user sessions, remember language preferences, and deliver relevant features. For a detailed breakdown of all first-party and third-party advertising cookies, please consult our dedicated{' '}
-                <Link href="/cookies" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <Link href="/cookies" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   Cookie Policy
                 </Link>
                 .
@@ -217,7 +217,7 @@ export default function PrivacyPolicyPage() {
               </ul>
               <p className="mt-2">
                 To exercise any of these rights, email our Data Protection team at{' '}
-                <a href="mailto:privacy@flowzora.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <a href="mailto:privacy@flowzora.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   privacy@flowzora.com
                 </a>
                 . We respond to all verified requests within 30 days.
@@ -231,7 +231,7 @@ export default function PrivacyPolicyPage() {
               </h2>
               <p>
                 FLOWZORA Clips is not directed toward children under the age of 13 (or under 16 in the European Economic Area). We do not knowingly collect personal identifiable information from children. If you believe a child has provided us with personal data, please contact us immediately at{' '}
-                <a href="mailto:privacy@flowzora.com" className="text-[#4822A5] dark:text-[#a78bfa] underline underline-offset-4">
+                <a href="mailto:privacy@flowzora.com" className="text-[#111318] dark:text-[#f4f5f7] underline underline-offset-4">
                   privacy@flowzora.com
                 </a>{' '}
                 and we will promptly remove the information from our records.

@@ -71,7 +71,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
 
         {/* Brand Header */}
         <div className="flex items-center gap-2 mb-2 pr-8">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#4822A5] dark:bg-[#6d4aff] text-white font-bold text-sm">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111318] dark:bg-[#f4f5f7] text-white dark:text-[#0a0b10] font-bold text-sm">
             F
           </div>
           <span className="font-bold text-sm tracking-tight text-[#141416] dark:text-white">
@@ -87,8 +87,8 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
         </p>
 
         {message ? (
-          <div className="mt-6 rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/70 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-5 text-center">
-            <CheckCircle2 className="mx-auto h-8 w-8 text-[#4822A5] dark:text-[#a78bfa] mb-2" />
+          <div className="mt-6 rounded-2xl border border-[#111318]/15 bg-[#F1F2F6] dark:border-white/15 dark:bg-white/[0.06] p-5 text-center">
+            <CheckCircle2 className="mx-auto h-8 w-8 text-[#111318] dark:text-[#f4f5f7] mb-2" />
             <h4 className="text-sm font-bold text-[#141416] dark:text-white">Check your inbox</h4>
             <p className="mt-1 text-xs text-[#3C4659] dark:text-[#b4b9c7]">{message}</p>
             <button
@@ -113,7 +113,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
                   placeholder="podcast@creator.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 pl-10 pr-4 py-2.5 text-sm text-[#141416] placeholder-[#626B82] focus:border-[#4822A5] focus:bg-white dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-white dark:placeholder-[#7d8497] dark:focus:border-[#a78bfa] dark:focus:bg-[#20202e] focus:outline-none transition-colors"
+                  className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 pl-10 pr-4 py-2.5 text-sm text-[#141416] placeholder-[#626B82] focus:border-[#111318] focus:bg-white dark:border-white/[0.12] dark:bg-[#191c27] dark:text-white dark:placeholder-[#8b91a1] dark:focus:border-[#f4f5f7] dark:focus:bg-[#1f2330] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -128,7 +128,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-full bg-[#4822A5] hover:bg-[#3A1A87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] py-3 text-xs font-semibold text-white transition-colors disabled:opacity-50 cursor-pointer"
+              className="w-full flex items-center justify-center gap-2 rounded-full bg-[#111318] hover:bg-[#272b36] dark:bg-[#f4f5f7] dark:hover:bg-white py-3 text-xs font-semibold text-white dark:text-[#0a0b10] transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -144,7 +144,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }: AuthModal
             </button>
 
             <div className="pt-1 flex items-center justify-center gap-1.5 text-xs text-[#626B82] dark:text-[#8b91a1]">
-              <Shield className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa]" />
+              <Shield className="h-3.5 w-3.5 text-[#111318] dark:text-[#f4f5f7]" />
               <span>Zero spam · Free during public beta</span>
             </div>
           </form>

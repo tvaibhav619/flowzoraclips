@@ -36,7 +36,7 @@ export default function CookiePolicyPage() {
 
           {/* Page Header */}
           <div className="border-b border-[#141416]/[0.08] dark:border-white/[0.09] pb-8">
-            <p className="text-xs font-mono text-[#4822A5] dark:text-[#a78bfa] mb-3 tracking-tight">
+            <p className="text-xs font-mono text-[#111318] dark:text-[#f4f5f7] mb-3 tracking-tight">
               Cookie disclosures
             </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
@@ -71,7 +71,7 @@ export default function CookiePolicyPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Category A: Essential */}
                 <div className="rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
+                  <div className="flex items-center gap-2 text-[#111318] dark:text-[#f4f5f7] font-semibold text-sm mb-2">
                     <ShieldCheck className="h-4 w-4" />
                     <span>A. Essential Technical Cookies</span>
                   </div>
@@ -82,7 +82,7 @@ export default function CookiePolicyPage() {
 
                 {/* Category B: Preference */}
                 <div className="rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
+                  <div className="flex items-center gap-2 text-[#111318] dark:text-[#f4f5f7] font-semibold text-sm mb-2">
                     <Settings className="h-4 w-4" />
                     <span>B. Functional &amp; Preference Cookies</span>
                   </div>
@@ -93,7 +93,7 @@ export default function CookiePolicyPage() {
 
                 {/* Category C: Analytics */}
                 <div className="rounded-2xl border border-[#141416]/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#13131a] p-5">
-                  <div className="flex items-center gap-2 text-[#4822A5] dark:text-[#a78bfa] font-semibold text-sm mb-2">
+                  <div className="flex items-center gap-2 text-[#111318] dark:text-[#f4f5f7] font-semibold text-sm mb-2">
                     <ShieldCheck className="h-4 w-4" />
                     <span>C. Performance &amp; Analytics Cookies</span>
                   </div>
@@ -103,9 +103,9 @@ export default function CookiePolicyPage() {
                 </div>
 
                 {/* Category D: Advertising */}
-                <div className="rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-5">
+                <div className="rounded-2xl border border-[#111318]/15 bg-[#F1F2F6] dark:border-white/15 dark:bg-white/[0.06] p-5">
                   <div className="flex items-center gap-2 text-[#141416] dark:text-white font-semibold text-sm mb-2">
-                    <Cookie className="h-4 w-4 text-[#4822A5] dark:text-[#a78bfa]" />
+                    <Cookie className="h-4 w-4 text-[#111318] dark:text-[#f4f5f7]" />
                     <span>D. Advertising &amp; Google AdSense Cookies</span>
                   </div>
                   <p className="text-xs text-[#3C4659] dark:text-[#b4b9c7] leading-relaxed">
@@ -157,7 +157,7 @@ export default function CookiePolicyPage() {
                         href="https://adssettings.google.com"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#4822A5] dark:text-[#a78bfa] underline inline-flex items-center gap-1"
+                        className="text-[#111318] dark:text-[#f4f5f7] underline inline-flex items-center gap-1"
                       >
                         Google Ads Settings <ExternalLink className="h-3 w-3" />
                       </a>{' '}
@@ -169,7 +169,7 @@ export default function CookiePolicyPage() {
                         href="https://www.aboutads.info/choices/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#4822A5] dark:text-[#a78bfa] underline inline-flex items-center gap-1"
+                        className="text-[#111318] dark:text-[#f4f5f7] underline inline-flex items-center gap-1"
                       >
                         Digital Advertising Alliance (DAA) <ExternalLink className="h-3 w-3" />
                       </a>{' '}
@@ -181,7 +181,7 @@ export default function CookiePolicyPage() {
                         href="https://www.youronlinechoices.eu/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#4822A5] dark:text-[#a78bfa] underline inline-flex items-center gap-1"
+                        className="text-[#111318] dark:text-[#f4f5f7] underline inline-flex items-center gap-1"
                       >
                         European Interactive Digital Advertising Alliance (EDAA) <ExternalLink className="h-3 w-3" />
                       </a>{' '}
@@ -193,7 +193,7 @@ export default function CookiePolicyPage() {
                         href="https://optout.networkadvertising.org/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#4822A5] dark:text-[#a78bfa] underline inline-flex items-center gap-1"
+                        className="text-[#111318] dark:text-[#f4f5f7] underline inline-flex items-center gap-1"
                       >
                         Network Advertising Initiative (NAI) <ExternalLink className="h-3 w-3" />
                       </a>{' '}

@@ -43,7 +43,7 @@ export default function ContactPage() {
 
           {/* Page Header */}
           <div className="border-b border-[#141416]/[0.08] dark:border-white/[0.09] pb-8">
-            <p className="text-xs font-mono text-[#4822A5] dark:text-[#a78bfa] mb-3 tracking-tight">
+            <p className="text-xs font-mono text-[#111318] dark:text-[#f4f5f7] mb-3 tracking-tight">
               Creator support &amp; legal inquiries
             </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-[#141416] dark:text-white">
@@ -67,7 +67,7 @@ export default function ContactPage() {
                     </span>
                     <a
                       href="mailto:support@flowzora.com"
-                      className="font-mono text-[#4822A5] dark:text-[#a78bfa] hover:underline text-sm font-semibold"
+                      className="font-mono text-[#111318] dark:text-[#f4f5f7] hover:underline text-sm font-semibold"
                     >
                       support@flowzora.com
                     </a>
@@ -112,16 +112,16 @@ export default function ContactPage() {
               </div>
 
               {/* Operating Info & SLA */}
-              <div className="rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-5 space-y-3 text-xs text-[#3C4659] dark:text-[#c7cbd6]">
+              <div className="rounded-2xl border border-[#111318]/15 bg-[#F1F2F6] dark:border-white/15 dark:bg-white/[0.06] p-5 space-y-3 text-xs text-[#3C4659] dark:text-[#c7cbd6]">
                 <div className="flex items-center gap-2 text-[#141416] dark:text-white font-semibold">
-                  <Clock className="h-4 w-4 text-[#4822A5] dark:text-[#a78bfa]" />
+                  <Clock className="h-4 w-4 text-[#111318] dark:text-[#f4f5f7]" />
                   <span>Response Time Expectation</span>
                 </div>
                 <p className="leading-relaxed">
                   We review every inbound ticket and typically respond within <strong className="text-[#141416] dark:text-white">24 to 48 business hours</strong>.
                 </p>
-                <div className="pt-2 border-t border-[#4822A5]/15 dark:border-white/[0.1] flex items-center gap-2 text-[11px]">
-                  <Building2 className="h-3.5 w-3.5 text-[#4822A5] dark:text-[#a78bfa] shrink-0" />
+                <div className="pt-2 border-t border-[#111318]/12 dark:border-white/[0.1] flex items-center gap-2 text-[11px]">
+                  <Building2 className="h-3.5 w-3.5 text-[#111318] dark:text-[#f4f5f7] shrink-0" />
                   <span>FLOWZORA &bull; India &bull; Serving creators worldwide</span>
                 </div>
               </div>
@@ -136,8 +136,8 @@ export default function ContactPage() {
                 </p>
 
                 {submitted ? (
-                  <div className="rounded-2xl border border-[#4822A5]/15 bg-[#F2EDFF]/60 dark:border-[#a78bfa]/25 dark:bg-[#6d28d9]/15 p-6 text-center">
-                    <CheckCircle2 className="mx-auto h-10 w-10 text-[#4822A5] dark:text-[#a78bfa] mb-3" />
+                  <div className="rounded-2xl border border-[#111318]/15 bg-[#F1F2F6] dark:border-white/15 dark:bg-white/[0.06] p-6 text-center">
+                    <CheckCircle2 className="mx-auto h-10 w-10 text-[#111318] dark:text-[#f4f5f7] mb-3" />
                     <h3 className="text-base font-bold text-[#141416] dark:text-white">Message Received!</h3>
                     <p className="mt-1.5 text-xs text-[#3C4659] dark:text-[#b4b9c7] max-w-md mx-auto leading-relaxed">
                       Thank you for reaching out, <strong className="text-[#141416] dark:text-white">{name}</strong>. A confirmation has been logged and our team will reply to <strong className="text-[#141416] dark:text-white">{email}</strong> shortly.
@@ -166,7 +166,7 @@ export default function ContactPage() {
                           value={name}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="e.g. Alex Kumar"
-                          className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#4822A5] focus:bg-white dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-white dark:placeholder-[#7d8497] dark:focus:border-[#a78bfa] dark:focus:bg-[#20202e] focus:outline-none min-h-[42px] transition-colors"
+                          className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#111318] focus:bg-white dark:border-white/[0.12] dark:bg-[#191c27] dark:text-white dark:placeholder-[#8b91a1] dark:focus:border-[#f4f5f7] dark:focus:bg-[#1f2330] focus:outline-none min-h-[42px] transition-colors"
                         />
                       </div>
 
@@ -180,7 +180,7 @@ export default function ContactPage() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="creator@podcast.com"
-                          className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#4822A5] focus:bg-white dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-white dark:placeholder-[#7d8497] dark:focus:border-[#a78bfa] dark:focus:bg-[#20202e] focus:outline-none min-h-[42px] transition-colors"
+                          className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#111318] focus:bg-white dark:border-white/[0.12] dark:bg-[#191c27] dark:text-white dark:placeholder-[#8b91a1] dark:focus:border-[#f4f5f7] dark:focus:bg-[#1f2330] focus:outline-none min-h-[42px] transition-colors"
                         />
                       </div>
                     </div>
@@ -193,7 +193,7 @@ export default function ContactPage() {
                         <select
                           value={category}
                           onChange={(e) => setCategory(e.target.value)}
-                          className="w-full appearance-none rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 pl-3.5 pr-10 py-2 text-xs text-[#141416] focus:border-[#4822A5] focus:bg-white dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-white dark:focus:border-[#a78bfa] dark:focus:bg-[#20202e] focus:outline-none min-h-[42px] cursor-pointer transition-colors"
+                          className="w-full appearance-none rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 pl-3.5 pr-10 py-2 text-xs text-[#141416] focus:border-[#111318] focus:bg-white dark:border-white/[0.12] dark:bg-[#191c27] dark:text-white dark:focus:border-[#f4f5f7] dark:focus:bg-[#1f2330] focus:outline-none min-h-[42px] cursor-pointer transition-colors"
                         >
                           <option value="support">Creator Support &amp; Pipeline Help</option>
                           <option value="api">API Early Access &amp; Studio Partnerships</option>
@@ -216,14 +216,14 @@ export default function ContactPage() {
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="Please describe your question, bug details (including video URL or format), or partnership interest..."
-                        className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2.5 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#4822A5] focus:bg-white dark:border-white/[0.12] dark:bg-[#1b1b26] dark:text-white dark:placeholder-[#7d8497] dark:focus:border-[#a78bfa] dark:focus:bg-[#20202e] focus:outline-none leading-relaxed transition-colors"
+                        className="w-full rounded-xl border border-[#141416]/[0.12] bg-[#F4F4F3]/60 px-3.5 py-2.5 text-xs text-[#141416] placeholder-[#626B82] focus:border-[#111318] focus:bg-white dark:border-white/[0.12] dark:bg-[#191c27] dark:text-white dark:placeholder-[#8b91a1] dark:focus:border-[#f4f5f7] dark:focus:bg-[#1f2330] focus:outline-none leading-relaxed transition-colors"
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="w-full flex items-center justify-center gap-2 rounded-full bg-[#4822A5] hover:bg-[#3A1A87] dark:bg-[#6d4aff] dark:hover:bg-[#7c5cfa] text-white font-semibold text-xs py-3 transition-colors disabled:opacity-50 cursor-pointer min-h-[44px]"
+                      className="w-full flex items-center justify-center gap-2 rounded-full bg-[#111318] hover:bg-[#272b36] text-white dark:bg-[#f4f5f7] dark:hover:bg-white dark:text-[#0a0b10] font-semibold text-xs py-3 transition-colors disabled:opacity-50 cursor-pointer min-h-[44px]"
                     >
                       {submitting ? (
                         <span>Sending message...</span>
@@ -237,7 +237,7 @@ export default function ContactPage() {
 
                     <p className="text-[11px] text-[#626B82] dark:text-[#8b91a1] text-center pt-1">
                       By submitting this form, you agree to our{' '}
-                      <Link href="/privacy" className="text-[#4822A5] dark:text-[#a78bfa] hover:underline">
+                      <Link href="/privacy" className="text-[#111318] dark:text-[#f4f5f7] hover:underline">
                         Privacy Policy
                       </Link>
                       . We will never share or sell your contact information.
