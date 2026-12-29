@@ -8,6 +8,7 @@ import HowItWorks from '@/components/HowItWorks';
 import ScoringExplainer from '@/components/ScoringExplainer';
 import FaqSection from '@/components/FaqSection';
 import Footer from '@/components/Footer';
+import ParticleField from '@/components/ParticleField';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -24,6 +25,7 @@ export default function HomePage() {
             aria-hidden="true"
             className="studio-hero-grid pointer-events-none absolute inset-x-0 top-0 h-[560px]"
           />
+          <ParticleField />
 
           <div className="relative mx-auto max-w-5xl">
             <div className="max-w-3xl mx-auto text-center mb-8 sm:mb-10">
